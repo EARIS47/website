@@ -10,12 +10,13 @@ import Capture from "./screens/Capture";
 import AIResult from "./screens/AIResult";
 import Landing from "./screens/Landing";
 import Login from "./screens/Login";
+import Register from "./screens/Register";
 import Settings from "./screens/Settings";
 import { I18nProvider, useI18n } from "./i18n";
 import * as api from "./api";
 import type { ApiExam, ApiUser, DeviceStatus } from "./api";
 
-export type Screen = "landing" | "login" | "settings" | "dashboard" | "patient-info" | "capture" | "ai-result";
+export type Screen = "landing" | "login" | "register" | "settings" | "dashboard" | "patient-info" | "capture" | "ai-result";
 
 export interface Patient {
   id: string;
@@ -38,6 +39,32 @@ export interface NavProps {
 }
 
 const formatRes = (r?: string | null) => (r ? r.replace("x", "×") : "—");
+
+function routeFor(screen: Screen, examId?: string) {
+  if (screen === "landing") return "/";
+  if (screen === "login") return "/login";
+  if (screen === "dashboard") return "/dashboard";
+  if (screen === "settings") return "/settings";
+  if (screen === "patient-info") return "/examinations/new";
+  if (screen === "capture") return examId ? `/examinations/${encodeURIComponent(examId)}/capture` : "/examinations/new";
+  return examId ? `/examinations/${encodeURIComponent(examId)}/result` : "/dashboard";
+}
+
+function routeFromLocation(): { screen: Screen; examId?: string } {
+  const parts = window.location.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  if (parts.length === 0) return { screen: api.getToken() ? "dashboard" : "landing" };
+  if (parts.length === 1 && parts[0] === "login") return { screen: "login" };
+  if (parts.length === 1 && parts[0] === "dashboard") return { screen: api.getToken() ? "dashboard" : "login" };
+  if (parts.length === 1 && parts[0] === "settings") return { screen: api.getToken() ? "settings" : "login" };
+  if (parts.length === 2 && parts[0] === "examinations" && parts[1] === "new") {
+    return { screen: api.getToken() ? "patient-info" : "login" };
+  }
+  if (parts.length === 3 && parts[0] === "examinations") {
+    if (parts[2] === "capture") return { screen: api.getToken() ? "capture" : "login", examId: parts[1] };
+    if (parts[2] === "result") return { screen: api.getToken() ? "ai-result" : "login", examId: parts[1] };
+  }
+  return { screen: api.getToken() ? "dashboard" : "landing" };
+}
 
 export default function App() {
   return (
@@ -95,7 +122,7 @@ function AppShell() {
   }, []);
 
   // device chips: poll the backend (the Pi sends a heartbeat every 10s)
-  const loggedIn = screen !== "landing" && screen !== "login";
+  const loggedIn = screen !== "landing" && screen !== "login" && screen !== "register";
   useEffect(() => {
     if (!loggedIn) return;
     let live = true;
@@ -108,8 +135,10 @@ function AppShell() {
     return () => { live = false; clearInterval(iv); };
   }, [loggedIn]);
 
-  const goTo = (s: Screen) => {
+  const goTo = (s: Screen, examId?: string) => {
     if (s !== "landing" && s !== "login" && !api.getToken()) s = "login";
+    const target = routeFor(s, examId);
+    window.history.pushState(null, "", target);
     setScreen(s);
     setSidebarOpen(false);
     if (s === "patient-info") setExam(null);
@@ -125,10 +154,10 @@ function AppShell() {
 
   useEffect(() => { window.scrollTo(0, 0); }, [screen]);
 
-  if (screen === "landing" || screen === "login") {
+  if (screen === "landing" || screen === "login" || screen === "register") {
     return (
       <div className="min-h-screen">
-        {screen === "landing" ? <Landing {...navProps} /> : <Login {...navProps} />}
+        {screen === "landing" ? <Landing {...navProps} /> : screen === "login" ? <Login {...navProps} /> : <Register {...navProps} />}
       </div>
     );
   }
