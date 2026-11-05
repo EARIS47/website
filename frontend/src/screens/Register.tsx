@@ -63,7 +63,7 @@ export default function Register({ goTo, setUser }: NavProps) {
 
         <div className="accent-rule mb-6" />
         <div className="flex items-center gap-0.5 mb-5">
-          <span className="font-display font-extrabold text-xl text-primary dark:text-primary-soft leading-none">OCEDA</span>
+          <span className="font-display font-extrabold text-xl text-primary dark:text-primary-soft leading-none">EARIS</span>
           <span className="inline-block w-1.5 h-1.5 rounded-full bg-accent ml-0.5 mb-0.5 dot-pulse" />
         </div>
         <h2 className="text-2xl font-extrabold text-[#1F1F1F] dark:text-white font-display">Create your account</h2>

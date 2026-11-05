@@ -1,10 +1,10 @@
-// Thin client for the OCEDA backend (see the root README.md, "API" section).
+// Thin client for the EARIS backend (see the root README.md, "API" section).
 // Uses same-origin "/api" (Vite proxies it to http://localhost:8000 in dev, see vite.config.ts).
 // Set VITE_API_URL=http://host:8000 to point somewhere else (backend CORS must allow the origin).
 
 const BASE: string = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
-const TOKEN_KEY = "oceda.token";
-export const UNAUTH_EVENT = "oceda:unauthorized";
+const TOKEN_KEY = "earis.token";
+export const UNAUTH_EVENT = "earis:unauthorized";
 
 export interface ApiUser { id: number; email: string; name: string; avatar_url?: string | null }
 
@@ -21,7 +21,7 @@ export interface ApiCapture {
 }
 
 export interface ApiResult {
-  classification: string; // "Normal" | "Abnormal" (OCEDA_LABELS on the backend)
+  classification: string; // "Normal" | "Abnormal" (EARIS_LABELS on the backend)
   confidence: number; // 0-100
   probabilities: Record<string, number>;
   capture_id: string;
@@ -61,7 +61,6 @@ export interface DeviceStatus {
   connected: boolean;
   name?: string;
   last_seen?: string | null;
-  battery?: number | null;
   resolution?: string | null;
   firmware?: string | null;
 }
@@ -94,7 +93,7 @@ async function request<T>(path: string, init: RequestInit = {}, authed = true): 
   try {
     res = await fetch(BASE + path, { ...init, headers });
   } catch {
-    throw new ApiError(0, "Cannot reach the OCEDA backend");
+    throw new ApiError(0, "Cannot reach the EARIS backend");
   }
   if (!res.ok) {
     let msg = res.statusText;

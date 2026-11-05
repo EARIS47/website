@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import {
   LayoutDashboard, Plus, Settings as SettingsIcon, Menu, X,
-  Wifi, WifiOff, Battery, Camera, Sun, Moon, User,
+  Wifi, WifiOff, Camera, Sun, Moon, User,
 } from "lucide-react";
 import Dashboard from "./screens/Dashboard";
 import PatientInfo from "./screens/PatientInfo";
@@ -53,7 +53,7 @@ function routeFor(screen: Screen, examId?: string) {
 
 function routeFromLocation(): { screen: Screen; examId?: string } {
   const parts = window.location.pathname.split("/").filter(Boolean).map(decodeURIComponent);
-  if (parts.length === 0) return { screen: api.getToken() ? "dashboard" : "landing" };
+  if (parts.length === 0) return { screen: "landing" };
   if (parts.length === 1 && parts[0] === "login") return { screen: "login" };
   if (parts.length === 1 && parts[0] === "dashboard") return { screen: api.getToken() ? "dashboard" : "login" };
   if (parts.length === 1 && parts[0] === "settings") return { screen: api.getToken() ? "settings" : "login" };
@@ -77,7 +77,7 @@ export default function App() {
 
 function AppShell() {
   const { t } = useI18n();
-  const [screen, setScreen] = useState<Screen>(() => (api.getToken() ? "dashboard" : "landing"));
+  const [screen, setScreen] = useState<Screen>(() => routeFromLocation().screen);
   const [patient, setPatient] = useState<Patient | null>(null);
   const [exam, setExam] = useState<ApiExam | null>(null);
   const [user, setUser] = useState<ApiUser | null>(null);
@@ -195,9 +195,9 @@ function AppShell() {
             <Menu size={20} />
           </button>
 
-          {/* OCEDA wordmark on mobile */}
+          {/* EARIS wordmark on mobile */}
           <div className="lg:hidden">
-            <OcedaWordmark compact />
+            <EarisWordmark compact />
           </div>
 
           <div className="flex-1" />
@@ -205,7 +205,6 @@ function AppShell() {
           {/* Device chips */}
           <div className="flex items-center gap-2">
             <DeviceChip connected={device.connected} name={device.name} />
-            {device.connected && device.battery != null && <BatteryChip level={device.battery} />}
             {device.connected && <ResolutionChip res={formatRes(device.resolution)} />}
           </div>
 
@@ -259,7 +258,7 @@ function SidebarContent({
     <>
       {/* Logo */}
       <div className="flex items-center justify-between px-6 py-5 border-b border-[#E8E8E8] dark:border-[#1E293B]">
-        <OcedaWordmark />
+        <EarisWordmark />
         {onClose && (
           <button
             onClick={onClose}
@@ -305,16 +304,13 @@ function SidebarContent({
           <div className="flex items-center gap-2 mb-2">
             <span className={`w-2 h-2 rounded-full shrink-0 ${device.connected ? "bg-green-500 animate-pulse" : "bg-gray-400"}`} />
             <span className="text-xs font-semibold text-[#1F1F1F] dark:text-[#F1F5F9] truncate">
-              {device.name ?? "OCEDA device"}
+              {device.name ?? "EARIS device"}
             </span>
             <span className={`ml-auto text-[10px] font-medium ${device.connected ? "text-green-900 dark:text-green-400" : "text-muted dark:text-muted-dark"}`}>
               {device.connected ? t("device.connected") : t("device.disconnected")}
             </span>
           </div>
           <div className="flex items-center justify-between text-[11px] text-muted dark:text-muted-dark">
-            <span className="flex items-center gap-1">
-              <Battery size={11} /> {device.battery != null ? `${device.battery}%` : "—"}
-            </span>
             <span className="flex items-center gap-1">
               <Camera size={11} /> {formatRes(device.resolution)}
             </span>
@@ -373,12 +369,12 @@ function NavItem({
 }
 
 /* ── Header chips ── */
-function OcedaWordmark({ compact }: { compact?: boolean }) {
+function EarisWordmark({ compact }: { compact?: boolean }) {
   const size = "text-xl";
   return (
     <div className="flex items-center gap-0.5">
       <span className={`font-display font-extrabold ${size} text-primary dark:text-primary-soft leading-none`}>
-        OCEDA
+        EARIS
       </span>
       <span className={`font-display font-extrabold ${size} text-[#1F1F1F] dark:text-white leading-none`}></span>
       <span className="inline-block w-1.5 h-1.5 rounded-full bg-accent ml-0.5 mb-0.5 dot-pulse shrink-0" />
@@ -397,23 +393,7 @@ function DeviceChip({ connected, name }: { connected: boolean; name?: string }) 
       }`}
     >
       {connected ? <Wifi size={11} /> : <WifiOff size={11} />}
-      <span>{connected ? name ?? "OCEDA device" : t("device.disconnected")}</span>
-    </div>
-  );
-}
-
-function BatteryChip({ level }: { level: number }) {
-  const low = level < 20;
-  return (
-    <div
-      className={`hidden md:flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium ${
-        low
-          ? "text-coral-ink dark:text-coral-soft bg-[#FFF1F1] dark:bg-accent/10"
-          : "text-muted dark:text-muted-dark bg-[#F5F7FA] dark:bg-[#1E2A3B]"
-      }`}
-    >
-      <Battery size={11} />
-      <span>{level}%</span>
+      <span>{connected ? name ?? "EARIS device" : t("device.disconnected")}</span>
     </div>
   );
 }

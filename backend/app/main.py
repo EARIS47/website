@@ -1,4 +1,4 @@
-"""OCEDA prototype backend. Run:  uvicorn app.main:app --host 0.0.0.0 --port 8000"""
+"""EARIS prototype backend. Run:  python run_server.py"""
 
 import asyncio
 import hashlib
@@ -25,7 +25,7 @@ from starlette.routing import Route
 from . import ai, auth, config, db, mailer
 from .events import bus
 
-log = logging.getLogger("oceda")
+log = logging.getLogger("earis")
 CAPTURE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 
@@ -660,13 +660,11 @@ async def device_upload(request):
 async def device_heartbeat(request):
     dev = auth.current_device(request)
     d = await jbody(request) if await request.body() else {}
-    battery = d.get("battery")
     with db.conn() as c:
         c.execute(
-            "UPDATE devices SET last_seen=?, battery=?, resolution=COALESCE(?,resolution), firmware=? WHERE id=?",
+            "UPDATE devices SET last_seen=?, resolution=COALESCE(?,resolution), firmware=? WHERE id=?",
             (
                 db.now(),
-                battery if isinstance(battery, int) else None,
                 d.get("resolution"),
                 d.get("firmware"),
                 dev["id"],
@@ -694,7 +692,6 @@ async def device_status(request):
             "connected": online,
             "name": d["name"],
             "last_seen": seen,
-            "battery": d["battery"],
             "resolution": d["resolution"],
             "firmware": d["firmware"],
         }

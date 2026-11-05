@@ -29,12 +29,12 @@ const en = {
   "dash.afternoon": "Good afternoon",
   "dash.evening": "Good evening",
   "dash.startNew": "Start New Examination",
-  "dash.startNewHint": "Begins with patient information — capture via physical OCEDA device.",
+  "dash.startNewHint": "Begins with patient information — capture via physical EARIS device.",
   "dash.workflow": "Examination Workflow",
   "wf.patient": "Patient Info",
   "wf.patientDesc": "Record patient details & ear side",
   "wf.capture": "Capture",
-  "wf.captureDesc": "Use physical OCEDA device",
+  "wf.captureDesc": "Use physical EARIS device",
   "wf.review": "Review",
   "wf.reviewDesc": "Select best capture",
   "wf.ai": "AI Result",
@@ -56,7 +56,6 @@ const en = {
   "dash.hardware": "Hardware",
   "dash.diagnostics": "Device Diagnostics",
   "dash.connected": "Connected",
-  "dash.battery": "Battery Level",
   "dash.cameraRes": "Camera Resolution",
   "dash.deviceReady": "Device ready for capture",
   "dash.summary": "Session Summary",
@@ -66,9 +65,9 @@ const en = {
   "dash.statAbnormal": "Abnormal",
   "dash.unitExam": "exam",
   "dash.unitResult": "result",
-  "dash.assistive": "OCEDA AI is assistive only. All diagnostic decisions require clinical judgment by a qualified practitioner.",
+  "dash.assistive": "EARIS AI is assistive only. All diagnostic decisions require clinical judgment by a qualified practitioner.",
   "dash.beginExam": "Begin New Exam",
-  "dash.beginExamDesc": "Enter patient details, capture via OCEDA device, and get AI-assisted ear classification.",
+  "dash.beginExamDesc": "Enter patient details, capture via EARIS device, and get AI-assisted ear classification.",
 
   // patient info
   "pi.title": "Patient Information",
@@ -95,13 +94,13 @@ const en = {
   "cap.stageTitle": "Stage {n} of 4 — {name}",
   "cap.titleCapture": "Image Capture",
   "cap.titleReview": "Review & Select",
-  "cap.subCapture": "Use the physical OCEDA device to capture the ear image.",
+  "cap.subCapture": "Use the physical EARIS device to capture the ear image.",
   "cap.subReview": "Review captures and select the best one for AI analysis.",
   "cap.deviceConnected": "Arducam IMX219 Connected",
   "cap.receiving": "Receiving image...",
-  "cap.transferring": "Transferring from OCEDA device",
-  "cap.awaiting": "Awaiting image from OCEDA device",
-  "cap.awaitingDesc": "Press the physical capture button on your OCEDA otoendoscope to capture an ear image. The image will appear here automatically.",
+  "cap.transferring": "Transferring from EARIS device",
+  "cap.awaiting": "Awaiting image from EARIS device",
+  "cap.awaitingDesc": "Press the physical capture button on your EARIS otoendoscope to capture an ear image. The image will appear here automatically.",
   "cap.step1": "Position otoendoscope",
   "cap.step2": "Press capture button",
   "cap.step3": "Image received here",
@@ -122,7 +121,7 @@ const en = {
   "cap.choose": "Choose This Capture",
   "cap.analyze": "Analyze This Capture",
   "cap.errTitle": "Transmission Error",
-  "cap.errDesc": "Could not receive image from the OCEDA device. Check the device connection and try again.",
+  "cap.errDesc": "Could not receive image from the EARIS device. Check the device connection and try again.",
   "cap.retry": "Retry",
   "cap.backDash": "Return to Dashboard",
 
@@ -220,12 +219,12 @@ const id: Record<TKey, string> = {
   "dash.afternoon": "Selamat siang",
   "dash.evening": "Selamat malam",
   "dash.startNew": "Mulai Pemeriksaan Baru",
-  "dash.startNewHint": "Dimulai dengan data pasien — pengambilan gambar melalui perangkat OCEDA.",
+  "dash.startNewHint": "Dimulai dengan data pasien — pengambilan gambar melalui perangkat EARIS.",
   "dash.workflow": "Alur Pemeriksaan",
   "wf.patient": "Data Pasien",
   "wf.patientDesc": "Catat data pasien & sisi telinga",
   "wf.capture": "Pengambilan",
-  "wf.captureDesc": "Gunakan perangkat OCEDA",
+  "wf.captureDesc": "Gunakan perangkat EARIS",
   "wf.review": "Tinjau",
   "wf.reviewDesc": "Pilih gambar terbaik",
   "wf.ai": "Hasil AI",
@@ -247,7 +246,6 @@ const id: Record<TKey, string> = {
   "dash.hardware": "Perangkat Keras",
   "dash.diagnostics": "Diagnostik Perangkat",
   "dash.connected": "Terhubung",
-  "dash.battery": "Level Baterai",
   "dash.cameraRes": "Resolusi Kamera",
   "dash.deviceReady": "Perangkat siap untuk pengambilan gambar",
   "dash.summary": "Ringkasan Sesi",
@@ -257,9 +255,9 @@ const id: Record<TKey, string> = {
   "dash.statAbnormal": "Abnormal",
   "dash.unitExam": "pemeriksaan",
   "dash.unitResult": "hasil",
-  "dash.assistive": "AI OCEDA hanya bersifat membantu. Semua keputusan diagnosis memerlukan penilaian klinis dari tenaga kesehatan yang berkualifikasi.",
+  "dash.assistive": "AI EARIS hanya bersifat membantu. Semua keputusan diagnosis memerlukan penilaian klinis dari tenaga kesehatan yang berkualifikasi.",
   "dash.beginExam": "Mulai Pemeriksaan Baru",
-  "dash.beginExamDesc": "Masukkan data pasien, ambil gambar dengan perangkat OCEDA, dan dapatkan klasifikasi telinga berbantuan AI.",
+  "dash.beginExamDesc": "Masukkan data pasien, ambil gambar dengan perangkat EARIS, dan dapatkan klasifikasi telinga berbantuan AI.",
 
   "pi.title": "Informasi Pasien",
   "pi.subtitle": "Masukkan data pasien sebelum memulai pemeriksaan.",
@@ -284,13 +282,13 @@ const id: Record<TKey, string> = {
   "cap.stageTitle": "Tahap {n} dari 4 — {name}",
   "cap.titleCapture": "Pengambilan Gambar",
   "cap.titleReview": "Tinjau & Pilih",
-  "cap.subCapture": "Gunakan perangkat OCEDA untuk mengambil gambar telinga.",
+  "cap.subCapture": "Gunakan perangkat EARIS untuk mengambil gambar telinga.",
   "cap.subReview": "Tinjau gambar dan pilih yang terbaik untuk analisis AI.",
   "cap.deviceConnected": "Arducam IMX219 Terhubung",
   "cap.receiving": "Menerima gambar...",
-  "cap.transferring": "Mentransfer dari perangkat OCEDA",
-  "cap.awaiting": "Menunggu gambar dari perangkat OCEDA",
-  "cap.awaitingDesc": "Tekan tombol pengambilan pada otoendoskop OCEDA Anda untuk mengambil gambar telinga. Gambar akan muncul di sini secara otomatis.",
+  "cap.transferring": "Mentransfer dari perangkat EARIS",
+  "cap.awaiting": "Menunggu gambar dari perangkat EARIS",
+  "cap.awaitingDesc": "Tekan tombol pengambilan pada otoendoskop EARIS Anda untuk mengambil gambar telinga. Gambar akan muncul di sini secara otomatis.",
   "cap.step1": "Posisikan otoendoskop",
   "cap.step2": "Tekan tombol ambil",
   "cap.step3": "Gambar diterima di sini",
@@ -311,7 +309,7 @@ const id: Record<TKey, string> = {
   "cap.choose": "Pilih Gambar Ini",
   "cap.analyze": "Analisis Gambar Ini",
   "cap.errTitle": "Galat Transmisi",
-  "cap.errDesc": "Tidak dapat menerima gambar dari perangkat OCEDA. Periksa koneksi perangkat dan coba lagi.",
+  "cap.errDesc": "Tidak dapat menerima gambar dari perangkat EARIS. Periksa koneksi perangkat dan coba lagi.",
   "cap.retry": "Coba Lagi",
   "cap.backDash": "Kembali ke Dasbor",
 
@@ -394,7 +392,7 @@ const I18nContext = createContext<I18nValue>({ lang: "en", setLang: () => {}, t:
 
 const stored = (): Lang => {
   try {
-    return localStorage.getItem("oceda-lang") === "id" ? "id" : "en";
+    return localStorage.getItem("earis-lang") === "id" ? "id" : "en";
   } catch {
     return "en";
   }
@@ -409,7 +407,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   const setLang = (l: Lang) => {
     setLangState(l);
-    try { localStorage.setItem("oceda-lang", l); } catch { /* ignore */ }
+    try { localStorage.setItem("earis-lang", l); } catch { /* ignore */ }
   };
 
   const t = (key: TKey, params?: Params) => {

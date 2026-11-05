@@ -92,6 +92,13 @@ def current_device(request):
 def seed_demo():
     """First run: create a demo doctor + a demo device so the system works immediately."""
     with db.conn() as c:
+        if c.execute("SELECT 1 FROM users WHERE email=?", (config.DEMO_EMAIL.lower(),)).fetchone():
+            return
+        legacy_email = "dr.sari@oceda.local"
+        legacy = c.execute("SELECT id FROM users WHERE email=?", (legacy_email,)).fetchone()
+        if legacy:
+            c.execute("UPDATE users SET email=? WHERE id=?", (config.DEMO_EMAIL.lower(), legacy["id"]))
+            return
         if c.execute("SELECT 1 FROM users LIMIT 1").fetchone():
             return
     uid = create_user(config.DEMO_EMAIL, config.DEMO_PASSWORD, config.DEMO_NAME)

@@ -53,7 +53,7 @@ export default function Login({ goTo, setUser }: NavProps) {
 
         <div className="accent-rule mb-6" />
         <div className="flex items-center gap-0.5 mb-5">
-          <span className="font-display font-extrabold text-xl text-primary dark:text-primary-soft leading-none">OCEDA</span>
+          <span className="font-display font-extrabold text-xl text-primary dark:text-primary-soft leading-none">EARIS</span>
           <span className="inline-block w-1.5 h-1.5 rounded-full bg-accent ml-0.5 mb-0.5 dot-pulse" />
         </div>
         <h2 className="text-2xl font-extrabold text-[#1F1F1F] dark:text-white font-display">Welcome back</h2>
@@ -124,7 +124,7 @@ export default function Login({ goTo, setUser }: NavProps) {
           </button>
         </p>
         <p className="text-xs text-center text-muted dark:text-muted-dark mt-2">
-          Prototype build. Demo account: dr.sari@oceda.local / oceda123
+          Prototype build. Demo account: dr.sari@earis.local / earis123
         </p>
       </div>
     </div>

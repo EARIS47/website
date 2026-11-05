@@ -42,13 +42,13 @@ export default function Landing({ goTo }: NavProps) {
     <div className="min-h-screen ambient bg-[#F5F7FA] dark:bg-[#0B1120] theme-transition">
       <header className="sticky top-0 z-20 flex items-center gap-2 min-h-14 pt-[env(safe-area-inset-top)] pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] sm:px-8 bg-white/90 dark:bg-[#111827]/90 backdrop-blur border-b border-[#E8E8E8] dark:border-[#1E293B]">
         <div className="flex items-center gap-0.5">
-          <span className="font-display font-extrabold text-xl text-primary dark:text-primary-soft leading-none">OCEDA</span>
+          <span className="font-display font-extrabold text-xl text-primary dark:text-primary-soft leading-none">EARIS</span>
           <span className="inline-block w-1.5 h-1.5 rounded-full bg-accent ml-0.5 mb-0.5 dot-pulse" />
         </div>
         <div className="flex-1" />
         <nav className="hidden sm:flex items-center gap-1 mr-2">
           {[
-            ["why", "Why OCEDA"],
+            ["why", "Why EARIS"],
             ["features", "Features"],
             ["steps", "How it works"],
           ].map(([id, label]) => (
@@ -87,7 +87,7 @@ export default function Landing({ goTo }: NavProps) {
               Examine ears with clarity and confidence.
             </h1>
             <p className="text-base text-muted dark:text-muted-dark mt-4 max-w-[480px]">
-              OCEDA guides you from patient details to an AI-supported finding, so ear examinations are
+              EARIS guides you from patient details to an AI-supported finding, so ear examinations are
               confident even outside an ENT clinic.
             </p>
             <div className="flex flex-wrap items-center gap-3 mt-7">
@@ -132,7 +132,7 @@ export default function Landing({ goTo }: NavProps) {
 
         {/* Why */}
         <section id="why" className="py-10 scroll-mt-20 scroll-reveal">
-          <span className={eyebrow}>Why OCEDA</span>
+          <span className={eyebrow}>Why EARIS</span>
           <h2 className={`${h2} mb-6`}>Confident exams, without the guesswork</h2>
           <div className="grid sm:grid-cols-3 gap-3">
             {WHY.map((w) => (
@@ -190,7 +190,7 @@ export default function Landing({ goTo }: NavProps) {
       </main>
 
       <footer className="border-t border-[#E8E8E8] dark:border-[#1E293B] px-5 py-6 text-center text-xs text-muted dark:text-muted-dark">
-        © 2026 OCEDA 
+        © 2026 EARIS
       </footer>
     </div>
   );
