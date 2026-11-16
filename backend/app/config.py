@@ -95,5 +95,5 @@ SMTP_FROM = _compat_env("SMTP_FROM", "EARIS <no-reply@earis.local>")
 
 
 def ensure_dirs():
-    for d in (DATA_DIR, CAPTURE_DIR, HEATMAP_DIR, OUTBOX_DIR, AVATAR_DIR):
+    for d in (DATA_DIR, CAPTURE_DIR, HEATMAP_DIR,SEGMENTATION_DIR, OUTBOX_DIR, AVATAR_DIR):
         d.mkdir(parents=True, exist_ok=True)
