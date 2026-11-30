@@ -22,7 +22,7 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.routing import Route
 
-from . import ai, auth, config, db, mailer
+from . import ai, auth, config, db, mailer, gemini_service
 from .events import bus
 
 log = logging.getLogger("earis")
@@ -572,6 +572,196 @@ async def analyze(request):
     return JSONResponse(out, background=BackgroundTask(_email_task, eid, user["email"]))
 
 
+
+# ───────────────────────── Gemini AI explanation ─────────────────────────
+
+GEMINI_DISCLAIMER = (
+    "AI-generated explanation for informational support only. "
+    "It is not a medical diagnosis and must be reviewed by a healthcare professional."
+)
+
+
+def ai_explanation_json(row) -> dict:
+    """Convert a saved Gemini explanation row into an API response."""
+    return {
+        "exam_id": row["exam_id"],
+        "provider": row["provider"],
+        "model": row["model"],
+        "generated_at": row["generated_at"],
+        "explanation": json.loads(row["explanation"]),
+        "disclaimer": row["disclaimer"],
+    }
+
+
+async def get_ai_explanation(request):
+    """Retrieve a previously generated Gemini explanation."""
+    user = auth.current_user(request)
+    eid = request.path_params["exam_id"]
+
+    with db.conn() as c:
+        get_exam(c, eid, user)
+
+        row = c.execute(
+            "SELECT * FROM ai_explanations WHERE exam_id=?",
+            (eid,),
+        ).fetchone()
+
+    if not row:
+        raise HTTPException(
+            404,
+            "No Gemini explanation has been generated for this examination yet.",
+        )
+
+    return JSONResponse(ai_explanation_json(row))
+
+
+async def ai_explanation(request):
+    """
+    Generate and persist a Gemini explanation for an examination.
+    """
+    user = auth.current_user(request)
+    eid = request.path_params["exam_id"]
+
+    with db.conn() as c:
+        get_exam(c, eid, user)
+
+        result = c.execute(
+            "SELECT * FROM results WHERE exam_id=?",
+            (eid,),
+        ).fetchone()
+
+    if not result:
+        raise HTTPException(
+            404,
+            "No AI examination result found. Run the examination analysis first.",
+        )
+
+    if bool(result["mock"]):
+        raise HTTPException(
+            409,
+            "Gemini explanation is unavailable because the classifier result is simulated.",
+        )
+
+    try:
+        segmentation_evidence = (
+            json.loads(result["segmentation_evidence"])
+            if result["segmentation_evidence"]
+            else None
+        )
+
+        examination_data = {
+            "classification": result["label"],
+            "confidence": float(result["confidence"]),
+            "probabilities": json.loads(result["probs"]),
+            "classifier_model": result["model"],
+            "segmentation_evidence": segmentation_evidence,
+            "segmentation_is_simulated": bool(result["segmentation_mock"]),
+        }
+
+        explanation = await run_in_threadpool(
+            gemini_service.generate_explanation,
+            examination_data,
+        )
+
+        # Build anatomical findings directly from segmentation model output.
+        # These findings are not generated or invented by Gemini.
+        segmentation_items = []
+
+        if isinstance(segmentation_evidence, dict):
+            for key, item in segmentation_evidence.items():
+                if not isinstance(item, dict):
+                    continue
+                
+                segmentation_items.append({
+                    "key": key,
+                    "name": item.get("name") or key,
+                    "visible": bool(item.get("visible", False)),
+                    "area_ratio": item.get("area_ratio"),
+                    "confidence": item.get("confidence"),
+                    "color": item.get("color"),
+                })
+
+
+        explanation["anatomical_segmentation_findings"] = {
+            "available": bool(segmentation_items),
+            "simulated": bool(result["segmentation_mock"]),
+            "items": segmentation_items,
+        }
+
+        # Make the limitation explicit when evidence is unavailable
+        # or comes from a simulated segmentation model.
+        if not segmentation_items:
+            explanation["analysis_limitations"].append(
+                "Bukti segmentasi anatomi tidak tersedia. "
+                "Interpretasi struktur anatomi tidak dapat dilakukan "
+                "secara andal."
+            )
+        elif bool(result["segmentation_mock"]):
+            explanation["analysis_limitations"].append(
+                "Output segmentasi berasal dari model simulasi sehingga "
+                "tidak dapat digunakan sebagai bukti anatomi yang valid."
+            )
+
+    except gemini_service.GeminiNotConfiguredError:
+        raise HTTPException(
+            503,
+            "Gemini API key is not configured on the server.",
+        )
+
+    except gemini_service.GeminiServiceError:
+        log.exception("Gemini explanation generation failed for %s", eid)
+        raise HTTPException(
+            502,
+            "Gemini could not generate the examination explanation. Please try again.",
+        )
+
+    except (ValueError, TypeError, json.JSONDecodeError):
+        log.exception("Invalid examination data for Gemini: %s", eid)
+        raise HTTPException(
+            500,
+            "Could not prepare examination data for Gemini.",
+        )
+
+    generated_at = db.now()
+    provider = "Gemini"
+    model = config.GEMINI_MODEL
+    disclaimer = GEMINI_DISCLAIMER
+
+    # Persist the explanation. If it already exists, replace it only
+    # after Gemini has successfully generated a new explanation.
+    with db.conn() as c:
+        c.execute(
+            """
+            INSERT INTO ai_explanations (
+                exam_id, provider, model, explanation,
+                disclaimer, generated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(exam_id) DO UPDATE SET
+                provider=excluded.provider,
+                model=excluded.model,
+                explanation=excluded.explanation,
+                disclaimer=excluded.disclaimer,
+                generated_at=excluded.generated_at
+            """,
+            (
+                eid,
+                provider,
+                model,
+                json.dumps(explanation, ensure_ascii=False),
+                disclaimer,
+                generated_at,
+            ),
+        )
+
+        saved = c.execute(
+            "SELECT * FROM ai_explanations WHERE exam_id=?",
+            (eid,),
+        ).fetchone()
+
+    return JSONResponse(ai_explanation_json(saved))
+
+
 # ───────────────────────── Raspberry Pi device ─────────────────────────
 async def _read_body(request, limit: int) -> bytes:
     if int(request.headers.get("content-length") or 0) > limit:
@@ -746,6 +936,16 @@ routes = [
     Route("/api/exams/{exam_id}/events", exam_events),
     Route("/api/exams/{exam_id}/selection", select_capture, methods=["PUT"]),
     Route("/api/exams/{exam_id}/analyze", analyze, methods=["POST"]),
+    Route(
+        "/api/exams/{exam_id}/ai-explanation",
+        get_ai_explanation,
+        methods=["GET"],
+    ),
+    Route(
+        "/api/exams/{exam_id}/ai-explanation",
+        ai_explanation,
+        methods=["POST"],
+    ),
     Route("/api/exams/{exam_id}/heatmap", heatmap_image),
     Route("/api/exams/{exam_id}/cropped", cropped_image),
     Route("/api/exams/{exam_id}/segmentation/overlay", segmentation_overlay_image),
