@@ -33,7 +33,7 @@ import uuid
 from pathlib import Path
 
 SERVER = os.getenv("OCEDA_SERVER", "http://localhost:8000").rstrip("/")
-TOKEN = os.getenv("OCEDA_DEVICE_TOKEN", "oceda-dev-device-token")
+TOKEN = os.getenv("EARIS_DEVICE_TOKEN", "earis-dev-device-token")
 SPOOL = Path(os.getenv("OCEDA_SPOOL", str(Path.home() / "oceda-spool")))
 log = lambda *a: print(time.strftime("%H:%M:%S"), *a, flush=True)
 
@@ -231,7 +231,7 @@ def main():
                 time.sleep(3600)
         except KeyboardInterrupt:
             stop.set()
-            time.sleep(1)                                   # let the supervisor stop the program (LEDs off)
+            time.sleep(1) # let the supervisor stop the program (LEDs off)
             return
 
     button = None

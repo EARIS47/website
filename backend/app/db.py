@@ -33,6 +33,14 @@ CREATE TABLE IF NOT EXISTS results(
   email_status TEXT, created_at TEXT NOT NULL,
   segmentation_overlay_path TEXT, segmentation_mask_path TEXT,
   segmentation_evidence TEXT, segmentation_mock INTEGER);
+CREATE TABLE IF NOT EXISTS ai_explanations(
+  exam_id TEXT PRIMARY KEY REFERENCES exams(id),
+  provider TEXT NOT NULL,
+  model TEXT NOT NULL,
+  explanation TEXT NOT NULL,
+  disclaimer TEXT NOT NULL,
+  generated_at TEXT NOT NULL
+);
 """
 
 

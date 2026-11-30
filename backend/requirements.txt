@@ -7,3 +7,4 @@ pillow>=10.0
 onnxruntime>=1.17
 # Only used by tests/smoke_test.py:
 requests>=2.31
+google-genai>=1.0.0

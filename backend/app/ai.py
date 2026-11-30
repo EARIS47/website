@@ -26,12 +26,39 @@ log = logging.getLogger("oceda.ai")
 IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], np.float32).reshape(1, 3, 1, 1)
 IMAGENET_STD = np.array([0.229, 0.224, 0.225], np.float32).reshape(1, 3, 1, 1)
 
-# Segmentasi UNet ResNet-34 constants
-SEG_CLASS_NAMES = ["background", "liang", "malleus", "membran timpani", "serumen", "sekret"]
+
+# Segmentasi UNet ResNet-34
+# 0 = background
+# 1 = liang
+# 2 = malleus
+# 3 = membran timpani
+# 4 = serumen
+# 5 = sekret
+# 6 = perforasi
+
+SEG_CLASS_NAMES = [
+    "background",
+    "liang",
+    "malleus",
+    "membran timpani",
+    "serumen",
+    "sekret",
+    "perforasi",
+]
+
 SEG_COLOR_MAP = np.array(
-    [[0, 0, 0], [255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [255, 0, 255]],
+    [
+        [0, 0, 0],       # Background - hitam
+        [255, 0, 0],     # Liang - merah
+        [0, 255, 0],     # Malleus - hijau
+        [0, 0, 255],     # Membran timpani - biru
+        [255, 255, 0],   # Serumen - kuning
+        [255, 0, 255],   # Sekret - magenta
+        [0, 255, 255],   # Perforasi - cyan
+    ],
     dtype=np.uint8,
 )
+
 SEG_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 SEG_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
@@ -85,6 +112,26 @@ def classifier_preprocessed_image(img: Image.Image, size: int = None) -> Image.I
     if size is None:
         size = config.INPUT_SIZE
     return center_crop_square(img).resize((size, size), Image.BILINEAR)
+
+def preprocess_mobilenetv2(
+    img: Image.Image,
+    size: int = 224
+) -> np.ndarray:
+    """
+    Preprocessing mengikuti infer_onnx.py:
+    RGB -> center crop 1:1 -> resize 224x224
+    -> normalisasi [-1, 1] -> NHWC.
+    """
+
+    img = classifier_preprocessed_image(img, size)
+
+    x = np.asarray(img, dtype=np.float32)
+    x = x / 127.5 - 1.0
+
+    return np.ascontiguousarray(
+        x[None, ...],
+        dtype=np.float32
+    )
 
 
 def preprocess_classifier(img: Image.Image, size: int, norm: str) -> np.ndarray:
@@ -176,13 +223,53 @@ def preprocess_yolo(img: Image.Image, size: int):
 
 
 # ───────────────────────── postprocessing ─────────────────────────
-def to_probs(logits: np.ndarray) -> np.ndarray:
-    v = logits.reshape(-1).astype(np.float64)
-    if v.size == 1:                                   # single sigmoid output
-        p = 1 / (1 + np.exp(-v[0]))
-        return np.array([1 - p, p])
-    if v.min() >= 0 and abs(v.sum() - 1) < 1e-3:      # already softmaxed
+def to_probs(output: np.ndarray) -> np.ndarray:
+    """
+    Mengubah output model menjadi probabilitas kelas.
+
+    MobileNetV2:
+    output ONNX adalah P(Abnormal) setelah sigmoid.
+
+    Urutan kelas:
+    0 = Normal
+    1 = Abnormal
+    """
+
+    v = output.reshape(-1).astype(np.float64)
+
+    if config.MODEL_KIND == "mobilenetv2":
+
+        if v.size != 1:
+            raise ValueError(
+                f"MobileNetV2 harus menghasilkan 1 output, "
+                f"tetapi menerima {v.size}."
+            )
+
+        p_abnormal = float(v[0])
+
+        if (
+            not np.isfinite(p_abnormal)
+            or p_abnormal < 0.0
+            or p_abnormal > 1.0
+        ):
+            raise ValueError(
+                f"Output MobileNetV2 bukan probabilitas valid: "
+                f"{p_abnormal}"
+            )
+
+        return np.array(
+            [1.0 - p_abnormal, p_abnormal],
+            dtype=np.float64
+        )
+
+    # Pertahankan kompatibilitas model lama.
+    if v.size == 1:
+        p = 1.0 / (1.0 + np.exp(-v[0]))
+        return np.array([1.0 - p, p])
+
+    if v.min() >= 0 and abs(v.sum() - 1) < 1e-3:
         return v
+
     e = np.exp(v - v.max())
     return e / e.sum()
 
@@ -285,6 +372,52 @@ def occlusion_heatmap(predict, x: np.ndarray, k: int, grid: int = 8) -> np.ndarr
             heat[i, j] = max(0.0, base - predict(xo)[k])
     return heat
 
+def occlusion_heatmap_nhwc(
+    predict,
+    x: np.ndarray,
+    k: int,
+    grid: int = 8
+) -> np.ndarray:
+    """
+    Occlusion heatmap untuk input NHWC:
+    [1, height, width, channels].
+    """
+
+    base = float(predict(x)[k])
+
+    height, width = x.shape[1:3]
+
+    ys = np.linspace(0, height, grid + 1, dtype=int)
+    xs = np.linspace(0, width, grid + 1, dtype=int)
+
+    fill = x.mean(axis=(1, 2), keepdims=True)
+
+    heat = np.zeros((grid, grid), dtype=np.float32)
+
+    c = (grid - 1) / 2.0
+    max_r = c * 0.95
+
+    for i in range(grid):
+        for j in range(grid):
+
+            if np.sqrt((i - c) ** 2 + (j - c) ** 2) > max_r:
+                continue
+
+            xo = x.copy()
+
+            xo[
+                :,
+                ys[i]:ys[i + 1],
+                xs[j]:xs[j + 1],
+                :
+            ] = fill
+
+            score = float(predict(xo)[k])
+
+            heat[i, j] = max(0.0, base - score)
+
+    return heat
+
 
 # ───────────────────────── heatmap rendering ─────────────────────────
 def _jet(v: np.ndarray) -> np.ndarray:
@@ -354,22 +487,79 @@ class Model:
         return self._seg_sess
 
     # -- real inference --
+    
     def _predict_classifier(self, img):
         sess = self._session()
         inp = sess.get_inputs()[0].name
-        x = preprocess_classifier(img, config.INPUT_SIZE, config.NORM)
+
+        # Jalur khusus MobileNetV2 E1 Class Weight.
+        if config.MODEL_KIND == "mobilenetv2":
+            x = preprocess_mobilenetv2(
+                img,
+                config.INPUT_SIZE
+            )
+
+            outs = sess.run(
+                None,
+                {inp: x}
+            )
+
+            probs = to_probs(outs[0])
+            k = classifier_decision_index(probs)
+
+            def predict(batch):
+                output = sess.run(
+                    None,
+                    {inp: batch}
+                )[0]
+
+                return to_probs(output)
+
+            heat = occlusion_heatmap_nhwc(
+                predict,
+                x,
+                k,
+                grid=8
+            )
+
+            return probs, heat
+
+        # Jalur model lama tetap dipertahankan.
+        x = preprocess_classifier(
+            img,
+            config.INPUT_SIZE,
+            config.NORM
+        )
+
         outs = sess.run(None, {inp: x})
         probs = to_probs(outs[0])
         k = classifier_decision_index(probs)
+
         mode = config.HEATMAP_MODE
+
         if mode in ("auto", "cam") and len(outs) > 1:
             cam = np.squeeze(outs[1]).astype(np.float32)
+
             if cam.ndim == 3:
-                cam = cam[k] if cam.shape[0] == len(probs) else cam.mean(0)
+                cam = (
+                    cam[k]
+                    if cam.shape[0] == len(probs)
+                    else cam.mean(0)
+                )
+
             heat = cam
+
         else:
-            heat = occlusion_heatmap(lambda t: to_probs(sess.run(None, {inp: t})[0]), x, k)
+            heat = occlusion_heatmap(
+                lambda t: to_probs(
+                    sess.run(None, {inp: t})[0]
+                ),
+                x,
+                k
+            )
+
         return probs, heat
+
 
     def _predict_segmentation(self, img: Image.Image):
         # Gambar PENUH (bukan center crop): saat training dipakai LongestMaxSize + PadIfNeeded.
@@ -388,6 +578,7 @@ class Model:
                 "membran timpani": {"name": "membran timpani", "visible": True, "area_ratio": 36.4, "confidence": 94.2, "color": [0, 0, 255]},
                 "serumen": {"name": "serumen", "visible": False, "area_ratio": 0.0, "confidence": 0.0, "color": [255, 255, 0]},
                 "sekret": {"name": "sekret", "visible": False, "area_ratio": 0.0, "confidence": 0.0, "color": [255, 0, 255]},
+                "perforasi": {"name": "perforasi", "visible": False, "area_ratio": 0.0, "confidence": 0.0, "color": [0, 255, 255],},
             }
             overlay_bytes, mask_bytes = render_segmentation_overlay(img_rgb, mask)
             return overlay_bytes, mask_bytes, evidence

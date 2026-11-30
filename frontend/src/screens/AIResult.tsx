@@ -2,12 +2,13 @@ import { useState, useEffect } from "react";
 import { NavProps } from "../App";
 import * as api from "../api";
 import type { ApiResult } from "../api";
+import type { AIExplanationResponse } from "../api";
 import { StageIndicator } from "./PatientInfo";
 import { useI18n } from "../i18n";
 import type { TKey } from "../i18n";
 import {
   BrainCircuit, CheckCircle2, AlertCircle, Loader2,
-  RotateCcw, ArrowLeft, Mail, Info, Ear, Shield,
+  RotateCcw, ArrowLeft, Mail, Info, Ear,
   ZapOff,
 } from "lucide-react";
 
@@ -22,20 +23,166 @@ export default function AIResult({ goTo, patient, exam, setExam, user }: NavProp
   const [attempt, setAttempt] = useState(0);
   const examId = exam?.id;
   const captureId = exam?.selected_capture_id;
+  const [aiExplanation, setAiExplanation] =
+    useState<AIExplanationResponse | null>(null);
 
+  const anatomicalFindings =
+    aiExplanation?.explanation?.anatomical_segmentation_findings;
+
+  const anatomicalItems = Array.isArray(anatomicalFindings?.items)
+    ? anatomicalFindings.items
+    : [];
+  const [isGeneratingExplanation, setIsGeneratingExplanation] =
+    useState(false);
+
+  const [explanationError, setExplanationError] =
+    useState<string | null>(null);
+
+
+  // Load the saved Gemini explanation whenever the opened examination changes.
   useEffect(() => {
-    if (!examId || !captureId || cached) return;
-    let live = true;
-    setAIStage("processing");
-    api.analyze(examId, captureId)
-      .then((r) => {
-        if (!live) return;
-        setResult(r);
-        setAIStage("success");
-        setExam({ ...exam!, status: "analyzed", result: r });
+    let active = true;
+
+    setAiExplanation(null);
+    setExplanationError(null);
+
+    if (!examId) {
+      return () => {
+        active = false;
+      };
+    }
+
+    api.getAIExplanation(examId)
+      .then((response) => {
+        if (!active) return;
+
+        const explanation = response?.explanation;
+
+        // Older saved records may use the previous five-field response schema.
+        if (
+          !explanation ||
+          typeof explanation.overall_explanation !== "string" ||
+          !explanation.anatomical_segmentation_findings ||
+          !Array.isArray(explanation.analysis_limitations)
+        ) {
+          setExplanationError(
+            "This examination has an older explanation format. Please regenerate the AI explanation."
+          );
+          return;
+        }
+
+        setAiExplanation(response);
       })
-      .catch(() => { if (live) setAIStage("failure"); });
-    return () => { live = false; };
+      .catch((error) => {
+        if (!active) return;
+
+        if (error instanceof api.ApiError && error.status === 404) {
+          // No saved explanation is normal for a newly analyzed examination.
+          setAiExplanation(null);
+          return;
+        }
+
+        console.error("Failed to load saved Gemini explanation:", error);
+        setExplanationError(
+          error instanceof Error
+            ? error.message
+            : "Failed to load saved AI explanation."
+        );
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [examId]);
+
+  const handleGenerateExplanation = async () => {
+    if (isGeneratingExplanation) return;
+
+    if (!examId) {
+      setExplanationError("Examination ID is not available.");
+      return;
+    }
+
+    if (!result || result.mock) {
+      setExplanationError(
+        "AI explanation is unavailable for simulated classification results."
+      );
+      return;
+    }
+
+    try {
+      setIsGeneratingExplanation(true);
+      setExplanationError(null);
+
+      // POST generates the explanation and persists it in the backend database.
+      const response = await api.aiExplanation(examId);
+
+      if (!response?.explanation?.overall_explanation) {
+        throw new Error("Gemini returned an incomplete explanation.");
+      }
+
+      // Keep the returned saved record in React state for immediate display.
+      setAiExplanation(response);
+    } catch (error) {
+      console.error("Gemini explanation error:", error);
+      setExplanationError(
+        error instanceof Error
+          ? error.message
+          : "Failed to generate AI explanation."
+      );
+    } finally {
+      setIsGeneratingExplanation(false);
+    }
+  };
+
+  // Restore the selected examination result or run analysis if it is not cached.
+  useEffect(() => {
+    let live = true;
+
+    if (!examId || !captureId) {
+      setResult(null);
+      setAIStage("failure");
+      return () => {
+        live = false;
+      };
+    }
+
+    if (cached) {
+      setResult(cached);
+      setAIStage("success");
+      return () => {
+        live = false;
+      };
+    }
+
+    setResult(null);
+    setAIStage("processing");
+
+    api.analyze(examId, captureId)
+      .then((analysisResult) => {
+        if (!live) return;
+
+        setResult(analysisResult);
+        setAIStage("success");
+
+        if (exam) {
+          setExam({
+            ...exam,
+            status: "analyzed",
+            result: analysisResult,
+          });
+        }
+      })
+      .catch((error) => {
+        console.error("Examination analysis failed:", error);
+        if (live) setAIStage("failure");
+      });
+
+    return () => {
+      live = false;
+    };
+    // `cached` and `exam` are derived from the current examination props.
+    // The identifiers and retry counter determine when analysis should rerun.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [examId, captureId, attempt]);
 
@@ -164,18 +311,16 @@ export default function AIResult({ goTo, patient, exam, setExam, user }: NavProp
         <div className="space-y-5">
           {/* Classification banner */}
           <div
-            className={`rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 ${
-              result.classification === "Normal"
-                ? "bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/40"
-                : "bg-[#FFF1F1] dark:bg-accent/10 border border-accent/25"
-            }`}
+            className={`rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 ${result.classification === "Normal"
+              ? "bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/40"
+              : "bg-[#FFF1F1] dark:bg-accent/10 border border-accent/25"
+              }`}
           >
             <div
-              className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                result.classification === "Normal"
-                  ? "bg-emerald-100 dark:bg-emerald-900/40"
-                  : "bg-[#FFE4E4] dark:bg-accent/20"
-              }`}
+              className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${result.classification === "Normal"
+                ? "bg-emerald-100 dark:bg-emerald-900/40"
+                : "bg-[#FFE4E4] dark:bg-accent/20"
+                }`}
             >
               {result.classification === "Normal" ? (
                 <CheckCircle2 size={24} className="text-emerald-900 dark:text-emerald-400" />
@@ -186,22 +331,20 @@ export default function AIResult({ goTo, patient, exam, setExam, user }: NavProp
             <div className="flex-1">
               <div className="flex flex-wrap items-center gap-3">
                 <h3
-                  className={`text-2xl font-extrabold font-display ${
-                    result.classification === "Normal"
-                      ? "text-emerald-900 dark:text-emerald-400"
-                      : "text-coral-ink dark:text-coral-soft"
-                  }`}
+                  className={`text-2xl font-extrabold font-display ${result.classification === "Normal"
+                    ? "text-emerald-900 dark:text-emerald-400"
+                    : "text-coral-ink dark:text-coral-soft"
+                    }`}
                 >
                   {t(`cls.${result.classification}` as TKey)}
                 </h3>
                 <ConfidencePill confidence={result.confidence} classification={result.classification} />
               </div>
               <p
-                className={`text-sm mt-1 ${
-                  result.classification === "Normal"
-                    ? "text-emerald-900/70 dark:text-emerald-400/70"
-                    : "text-coral-ink dark:text-coral-soft/80"
-                }`}
+                className={`text-sm mt-1 ${result.classification === "Normal"
+                  ? "text-emerald-900/70 dark:text-emerald-400/70"
+                  : "text-coral-ink dark:text-coral-soft/80"
+                  }`}
               >
                 {result.classification === "Normal"
                   ? t("ai.normalMsg")
@@ -238,29 +381,309 @@ export default function AIResult({ goTo, patient, exam, setExam, user }: NavProp
                   style={{ maxHeight: 420 }}
                 />
               </div>
+
               {result.segmentation_evidence && (
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 p-4 border-t border-[#E8E8E8] dark:border-[#1E293B]">
-                  {Object.values(result.segmentation_evidence).map((item) => (
-                    <div key={item.name} className="text-center">
-                      <div className="text-[11px] font-semibold text-[#1F1F1F] dark:text-[#F1F5F9]">{item.name}</div>
-                      <div className="text-[10px] text-muted dark:text-muted-dark">
-                        {item.visible ? `${item.area_ratio}% visible` : "Not detected"}
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 p-4 border-t border-[#E8E8E8] dark:border-[#1E293B]">
+                  {Object.values(result.segmentation_evidence).map((item) => {
+                    const color =
+                      Array.isArray(item.color) && item.color.length === 3
+                        ? `rgb(${item.color.join(",")})`
+                        : "#9CA3AF";
+
+                    return (
+                      <div
+                        key={item.name}
+                        className="flex flex-col items-center text-center gap-1.5"
+                      >
+                        <span
+                          className="w-3 h-3 rounded-full border border-black/10 dark:border-white/20"
+                          style={{ backgroundColor: color }}
+                        />
+
+                        <div className="text-[11px] font-semibold text-[#1F1F1F] dark:text-[#F1F5F9]">
+                          {item.name}
+                        </div>
+
+                        <div className="text-[10px] text-muted dark:text-muted-dark">
+                          {item.visible
+                            ? `${item.area_ratio}% visible`
+                            : "Not detected"}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
           )}
 
-          {/* Disclaimer */}
-          <div className="rounded-xl bg-[#F5F7FA] dark:bg-[#0B1120] border border-[#E8E8E8] dark:border-[#1E293B] p-4 flex gap-3">
-            <Shield size={16} className="text-muted dark:text-muted-dark shrink-0 mt-0.5" />
-            <p className="text-xs text-muted dark:text-muted-dark leading-relaxed">
-              <strong className="text-[#1F1F1F] dark:text-[#E2E8F0]">{t("ai.disclaimerTitle")}</strong>{" "}
-              {t("ai.disclaimer")}
-            </p>
-          </div>
+
+
+          {/* ── Gemini AI Explanation ── */}
+          <section className="rounded-2xl border border-violet-200 dark:border-violet-900/50 card-gradient shadow-sm overflow-hidden">
+
+            {/* Header */}
+            <div className="px-5 py-4 border-b border-violet-100 dark:border-violet-900/40 bg-violet-50/80 dark:bg-violet-950/20 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-900/40 flex items-center justify-center">
+                <BrainCircuit size={21} className="text-violet-700 dark:text-violet-300" />
+              </div>
+
+              <div className="flex-1">
+                <h3 className="text-base font-bold text-[#1F1F1F] dark:text-white font-display">
+                  AI Analysis Explanation
+                </h3>
+                <p className="text-xs text-muted dark:text-muted-dark mt-0.5">
+                  Gemini-generated interpretation based on ONNX model evidence
+                </p>
+              </div>
+
+              <span className="text-xs font-bold text-violet-600 dark:text-violet-300">
+                ✦ Gemini
+              </span>
+            </div>
+
+            <div className="p-5 space-y-5">
+
+              {/* Generate / Regenerate */}
+              <div>
+                {!aiExplanation && (
+                  <p className="text-sm text-muted dark:text-muted-dark mb-3">
+                    Generate an AI-assisted explanation based on the classification
+                    and segmentation outputs.
+                  </p>
+                )}
+
+                <button
+                  onClick={handleGenerateExplanation}
+                  disabled={isGeneratingExplanation || result.mock || !examId}
+                  className="flex items-center justify-center gap-2 px-5 py-3 btn-gradient rounded-xl text-sm font-semibold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                >
+                  {isGeneratingExplanation ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      Generating Explanation...
+                    </>
+                  ) : (
+                    <>
+                      <BrainCircuit size={16} />
+                      {aiExplanation
+                        ? "Regenerate AI Explanation"
+                        : "Generate AI Explanation"}
+                    </>
+                  )}
+                </button>
+
+                {result.mock && (
+                  <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">
+                    Gemini explanation is unavailable because this classification
+                    result is simulated.
+                  </p>
+                )}
+              </div>
+
+              {/* Error */}
+              {explanationError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-900/20 p-4 flex gap-3"
+                >
+                  <AlertCircle size={18} className="text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-semibold text-red-800 dark:text-red-300">
+                      Failed to generate or load explanation
+                    </p>
+                    <p className="text-xs text-red-700 dark:text-red-400 mt-1">
+                      {explanationError}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Saved explanation */}
+              {aiExplanation && (
+                <div className="space-y-5">
+
+                  {/* Provider information */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E8E8E8] dark:border-[#1E293B]">
+                    <span className="text-xs font-semibold text-violet-700 dark:text-violet-300">
+                      Generated by {aiExplanation.provider}
+                    </span>
+                    <span className="text-[10px] text-muted dark:text-muted-dark font-mono">
+                      {aiExplanation.model}
+                    </span>
+                  </div>
+
+                  {/* 1. Overall Explanation */}
+                  <div>
+                    <h4 className="text-sm font-bold text-[#1F1F1F] dark:text-white mb-2 flex items-center gap-2">
+                      <CheckCircle2 size={15} className="text-violet-600 dark:text-violet-300" />
+                      Overall Explanation
+                    </h4>
+                    <p className="text-sm text-muted dark:text-muted-dark leading-relaxed">
+                      {aiExplanation.explanation.overall_explanation}
+                    </p>
+                  </div>
+
+                  {/* 2. Classification Interpretation */}
+                  <div className="rounded-xl bg-violet-50/70 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/40 p-4">
+                    <h4 className="text-sm font-bold text-[#1F1F1F] dark:text-white mb-2">
+                      Classification Interpretation
+                    </h4>
+                    <p className="text-sm text-muted dark:text-muted-dark leading-relaxed">
+                      {aiExplanation.explanation.classification_interpretation}
+                    </p>
+                  </div>
+
+
+                  {/* 3. Anatomical Segmentation Findings */}
+                  <div>
+                    <h4 className="text-sm font-bold text-[#1F1F1F] dark:text-white mb-3">
+                      Anatomical Segmentation Findings
+                    </h4>
+
+                    {!anatomicalFindings?.available ||
+                      anatomicalItems.length === 0 ? (
+                      <div className="rounded-xl border border-amber-200 dark:border-amber-800/50 bg-amber-50 dark:bg-amber-950/20 p-4">
+                        <p className="text-sm font-semibold text-amber-900 dark:text-amber-300">
+                          Segmentation evidence unavailable
+                        </p>
+                        <p className="text-xs text-amber-800 dark:text-amber-200 mt-1">
+                          Reliable anatomical interpretation cannot be made because
+                          segmentation evidence is not available.
+                        </p>
+                      </div>
+                    ) : (
+                      <>
+                        {anatomicalFindings.simulated && (
+                          <div className="rounded-xl border border-amber-200 dark:border-amber-800/50 bg-amber-50 dark:bg-amber-950/20 p-3 mb-3">
+                            <p className="text-xs text-amber-900 dark:text-amber-300">
+                              Segmentation output is simulated and must not be treated
+                              as reliable anatomical evidence.
+                            </p>
+                          </div>
+                        )}
+
+                        <div className="space-y-3">
+                          {anatomicalItems.map((item) => {
+                            const confidence =
+                              item.confidence == null
+                                ? null
+                                : item.confidence <= 1
+                                  ? item.confidence * 100
+                                  : item.confidence;
+
+                            return (
+                              <div
+                                key={item.key}
+                                className="rounded-xl border border-[#E8E8E8] dark:border-[#1E293B] p-4"
+                              >
+
+                                <div className="flex items-center gap-2">
+                                  <span
+                                    className="w-3 h-3 rounded-full border border-black/10 dark:border-white/20 shrink-0"
+                                    style={{
+                                      backgroundColor:
+                                        Array.isArray(item.color) && item.color.length === 3
+                                          ? `rgb(${item.color.join(",")})`
+                                          : "#9CA3AF",
+                                    }}
+                                  />
+
+                                  <h5 className="text-sm font-bold text-[#1F1F1F] dark:text-white">
+                                    {item.name}
+                                  </h5>
+                                </div>
+
+
+                                <p className="text-sm text-muted dark:text-muted-dark mt-1">
+                                  {item.visible ? "Terdeteksi" : "Tidak terdeteksi"}
+                                </p>
+
+                                <p className="text-xs text-muted dark:text-muted-dark mt-2">
+                                  Evidence:{" "}
+                                  {item.visible
+                                    ? `Struktur ${item.name} teridentifikasi`
+                                    : `Model segmentasi tidak mengidentifikasi struktur ${item.name}`}
+                                  {confidence !== null &&
+                                    ` dengan tingkat kepercayaan ${confidence.toFixed(1)}%`}
+                                  {item.area_ratio != null &&
+                                    ` dan mencakup ${item.area_ratio}% area citra`}
+                                  .
+                                </p>
+
+                                <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">
+                                  Note: Hasil segmentasi hanya menunjukkan output
+                                  deteksi model dan tidak dengan sendirinya
+                                  mengindikasikan kondisi patologis.
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+
+                  {/* 4. Classification and Segmentation Relationship */}
+                  <div>
+                    <h4 className="text-sm font-bold text-[#1F1F1F] dark:text-white mb-2">
+                      Classification and Segmentation Relationship
+                    </h4>
+                    <p className="text-sm text-muted dark:text-muted-dark leading-relaxed">
+                      {aiExplanation.explanation.classification_segmentation_relationship}
+                    </p>
+                  </div>
+
+                  {/* 5. Analysis Limitations */}
+                  <div className="rounded-xl border border-amber-200 dark:border-amber-800/40 bg-amber-50/70 dark:bg-amber-950/20 p-4">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Info size={16} className="text-amber-700 dark:text-amber-400" />
+                      <h4 className="text-sm font-bold text-amber-900 dark:text-amber-300">
+                        Analysis Limitations
+                      </h4>
+                    </div>
+
+                    <ul className="space-y-2">
+                      {aiExplanation.explanation.analysis_limitations.map(
+                        (limitation, index) => (
+                          <li
+                            key={index}
+                            className="flex gap-2 text-sm text-amber-900 dark:text-amber-200 leading-relaxed"
+                          >
+                            <span className="shrink-0">•</span>
+                            <span>{limitation}</span>
+                          </li>
+                        )
+                      )}
+                    </ul>
+                  </div>
+
+                  {/* 6. Recommended Clinical Review */}
+                  <div>
+                    <h4 className="text-sm font-bold text-[#1F1F1F] dark:text-white mb-2">
+                      Recommended Clinical Review
+                    </h4>
+                    <p className="text-sm text-muted dark:text-muted-dark leading-relaxed">
+                      {aiExplanation.explanation.recommended_clinical_review}
+                    </p>
+                  </div>
+
+                  {/* Gemini Disclaimer */}
+                  <div className="border-t border-[#E8E8E8] dark:border-[#1E293B] pt-4">
+                    <p className="text-[10px] text-muted dark:text-muted-dark leading-relaxed">
+                      {aiExplanation.disclaimer}
+                    </p>
+                    <p className="text-[10px] text-muted dark:text-muted-dark mt-2">
+                      Generated at: {new Date(aiExplanation.generated_at).toLocaleString()}
+                    </p>
+                  </div>
+
+                </div>
+              )}
+            </div>
+          </section>
+
 
           {/* Email confirmation */}
           <div className="rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/40 p-4 flex items-center gap-3">
@@ -339,11 +762,10 @@ function ImagePanel({
       <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#E8E8E8] dark:border-[#1E293B] bg-[#F5F7FA] dark:bg-[#0B1120]">
         <span className="text-xs font-semibold text-[#1F1F1F] dark:text-[#F1F5F9]">{label}</span>
         <span
-          className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full ${
-            accent
-              ? "bg-primary/10 text-primary-ink dark:text-primary-soft"
-              : "bg-[#E8E8E8] dark:bg-[#334155] text-muted dark:text-muted-dark"
-          }`}
+          className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full ${accent
+            ? "bg-primary/10 text-primary-ink dark:text-primary-soft"
+            : "bg-[#E8E8E8] dark:bg-[#334155] text-muted dark:text-muted-dark"
+            }`}
         >
           {tag}
         </span>
