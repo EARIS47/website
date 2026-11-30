@@ -102,4 +102,4 @@ def seed_demo():
         if c.execute("SELECT 1 FROM users LIMIT 1").fetchone():
             return
     uid = create_user(config.DEMO_EMAIL, config.DEMO_PASSWORD, config.DEMO_NAME)
-    create_device(uid, "OCEDA Pi Zero W", config.DEMO_DEVICE_TOKEN)
+    create_device(uid, "EARIS Pi Zero W", config.DEMO_DEVICE_TOKEN)

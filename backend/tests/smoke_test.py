@@ -22,7 +22,7 @@ import requests                         # noqa: E402
 import uvicorn                          # noqa: E402
 from PIL import Image, ImageFilter      # noqa: E402
 
-from app import ai                      # noqa: E402
+from app import ai, db                  # noqa: E402
 from app.main import app                # noqa: E402
 
 ok_count = 0
@@ -61,6 +61,19 @@ def test_units():
     check(heat.max() > 0.8 and heat[0, 0] < 0.01, "yolo boxes -> heat peaks at box centre")
 
 
+def test_device_name_migration():
+    print("device name migration")
+    with db.conn() as c:
+        device = c.execute("SELECT id, name FROM devices LIMIT 1").fetchone()
+    check(device is not None and device["name"] == "EARIS Pi Zero W", "new demo device uses the EARIS name")
+    with db.conn() as c:
+        c.execute("UPDATE devices SET name=? WHERE id=?", ("OCEDA Pi Zero W", device["id"]))
+    db.init()
+    with db.conn() as c:
+        migrated = c.execute("SELECT name FROM devices WHERE id=?", (device["id"],)).fetchone()
+    check(migrated["name"] == "EARIS Pi Zero W", "legacy demo device name is migrated")
+
+
 # ── image fixtures ──
 def make_jpegs(d: Path):
     rng = np.random.default_rng(1)
@@ -91,6 +104,8 @@ def main():
             requests.get(base + "/api/health", timeout=1); break
         except Exception:
             time.sleep(0.1)
+
+    test_device_name_migration()
 
     print("auth")
     r = requests.post(base + "/api/auth/login", json={"email": "dr.sari@oceda.local", "password": "nope"})

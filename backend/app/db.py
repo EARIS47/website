@@ -72,6 +72,10 @@ def init():
     config.ensure_dirs()
     with conn() as c:
         c.executescript(SCHEMA)
+        c.execute(
+            "UPDATE devices SET name=? WHERE name=?",
+            ("EARIS Pi Zero W", "OCEDA Pi Zero W"),
+        )
         # existing databases created before profile photos existed
         if "avatar_path" not in {row["name"] for row in c.execute("PRAGMA table_info(users)")}:
             c.execute("ALTER TABLE users ADD COLUMN avatar_path TEXT")
