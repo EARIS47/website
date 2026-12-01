@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { NavProps } from "../App";
+import BrandLogo from "../BrandLogo";
 import { Mail, Lock, User, Eye, EyeOff, ArrowLeft, Loader2 } from "lucide-react";
 import * as api from "../api";
 
@@ -62,10 +63,7 @@ export default function Register({ goTo, setUser }: NavProps) {
         </button>
 
         <div className="accent-rule mb-6" />
-        <div className="flex items-center gap-0.5 mb-5">
-          <span className="font-display font-extrabold text-xl text-primary dark:text-primary-soft leading-none">EARIS</span>
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-accent ml-0.5 mb-0.5 dot-pulse" />
-        </div>
+        <BrandLogo className="mb-5 h-auto w-32" />
         <h2 className="text-2xl font-extrabold text-[#1F1F1F] dark:text-white font-display">Create your account</h2>
         <p className="text-sm text-muted dark:text-muted-dark mt-1 mb-6">Register to start recording examinations.</p>
 

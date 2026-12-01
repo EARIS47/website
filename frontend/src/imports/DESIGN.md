@@ -21,7 +21,6 @@ The system consists of three interconnected components:
    * Allows users to review and select a capture.
    * Sends the selected image for AI analysis.
    * Displays the AI classification, confidence score, and heatmap.
-   * Communicates analysis results through the registered user's email.
 
 3. **AI Processing Service**
 
@@ -167,13 +166,7 @@ Do not create:
 
 Captured images may be temporarily processed during an examination.
 
-## 4.4 Registered Email
-
-Analysis results are sent to the authenticated healthcare worker's registered email.
-
-Do not ask the user to manually enter an arbitrary email address during every examination.
-
-## 4.5 Backend-Agnostic UI
+## 4.4 Backend-Agnostic UI
 
 Do not expose implementation-specific infrastructure in the main user interface.
 
@@ -241,8 +234,6 @@ AI Processing
 Classification + Confidence Score + Heatmap
 ↓
 Display Result
-↓
-Send Original Image + Heatmap to Registered Email
 ↓
 End
 ```
@@ -460,44 +451,9 @@ Semantic colors should not replace text labels.
 
 ---
 
-# 13. Email Delivery
+# 13. Result Presentation
 
-After successful analysis:
-
-```text
-Analysis Complete
-```
-
-The system sends:
-
-* Original image
-* AI heatmap
-* Analysis result
-
-to the authenticated healthcare worker's registered email.
-
-Possible states:
-
-### Sending
-
-```text
-Sending result to your registered email...
-```
-
-### Sent
-
-```text
-Result sent successfully.
-```
-
-### Failed
-
-```text
-We couldn't send the result email.
-[ Try Again ]
-```
-
-Email delivery status should not prevent the user from understanding the AI result already displayed on screen.
+After successful analysis, display the classification and supporting visuals in the result screen.
 
 ---
 
@@ -530,7 +486,7 @@ Patient Name
 
 # 15. Resolution Information
 
-The application should be able to display the image resolution received from the Arducam IMX219.
+The capture flow may display the image resolution reported by the Arducam IMX219 as read-only information.
 
 Example:
 
@@ -539,9 +495,7 @@ Image Resolution
 3280 × 2464 px
 ```
 
-If the hardware/software supports user-selectable resolution, only display supported resolution options.
-
-Do not invent arbitrary resolution values.
+Resolution is configured on the device. Do not provide web controls to change it.
 
 Resolution information should remain secondary to the medical image itself.
 
@@ -713,7 +667,6 @@ Elements:
 * Medical image
 * Heatmap
 * Clear interpretation structure
-* Email delivery status
 
 ---
 
@@ -724,7 +677,6 @@ Settings should remain focused on relevant application preferences.
 Potential settings:
 
 * Light / Dark mode
-* Image resolution information or supported resolution setting
 * Account information
 * Registered email information
 
@@ -1009,14 +961,6 @@ Check the device connection and try again.
 The image could not be analyzed.
 
 Please try again or select another capture.
-
-[ Try Again ]
-```
-
-### Email Delivery Failed
-
-```text
-The analysis result could not be sent to your registered email.
 
 [ Try Again ]
 ```

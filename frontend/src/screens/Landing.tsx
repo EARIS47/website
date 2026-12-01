@@ -1,7 +1,9 @@
 import { NavProps } from "../App";
+import BrandLogo from "../BrandLogo";
+import { useI18n } from "../i18n";
 import {
   ClipboardList, Camera, ScanEye, BrainCircuit,
-  ArrowRight, ShieldCheck, Stethoscope,
+  ArrowRight, ShieldCheck, Stethoscope, Mail,
   LayoutDashboard, Images, Smartphone,
 } from "lucide-react";
 
@@ -30,6 +32,7 @@ const STEPS = [
 const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
 export default function Landing({ goTo }: NavProps) {
+  const { t } = useI18n();
   const card =
     "rounded-2xl card-gradient card-lift border border-[#E8E8E8] dark:border-[#1E293B] p-5 shadow-sm";
   const iconBox =
@@ -40,11 +43,8 @@ export default function Landing({ goTo }: NavProps) {
 
   return (
     <div className="min-h-screen ambient bg-[#F5F7FA] dark:bg-[#0B1120] theme-transition">
-      <header className="sticky top-0 z-20 flex items-center gap-2 min-h-14 pt-[env(safe-area-inset-top)] pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] sm:px-8 bg-white/90 dark:bg-[#111827]/90 backdrop-blur border-b border-[#E8E8E8] dark:border-[#1E293B]">
-        <div className="flex items-center gap-0.5">
-          <span className="font-display font-extrabold text-xl text-primary dark:text-primary-soft leading-none">EARIS</span>
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-accent ml-0.5 mb-0.5 dot-pulse" />
-        </div>
+      <header className="sticky top-0 z-20 flex items-center gap-2 min-h-16 pt-[env(safe-area-inset-top)] pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] sm:px-8 bg-white/90 dark:bg-[#111827]/90 backdrop-blur border-b border-[#E8E8E8] dark:border-[#1E293B]">
+        <BrandLogo className="h-auto w-28" />
         <div className="flex-1" />
         <nav className="hidden sm:flex items-center gap-1 mr-2">
           {[
@@ -187,10 +187,25 @@ export default function Landing({ goTo }: NavProps) {
             </button>
           </div>
         </section>
+
       </main>
 
-      <footer className="border-t border-[#E8E8E8] dark:border-[#1E293B] px-5 py-6 text-center text-xs text-muted dark:text-muted-dark">
-        © 2026 EARIS
+      <footer className="border-t border-[#E8E8E8] bg-white/70 px-5 py-5 text-xs text-muted dark:border-[#1E293B] dark:bg-[#111827]/70 dark:text-muted-dark">
+        <div className="mx-auto flex max-w-[1080px] flex-col items-center justify-between gap-4 sm:flex-row">
+          <span>© {new Date().getFullYear()} EARIS™</span>
+          <a
+            href="mailto:earis.otoscope@gmail.com"
+            className="inline-flex items-center gap-2.5 rounded-xl px-3 py-2 transition-colors hover:bg-[#F5F7FA] dark:hover:bg-[#1E2A3B]"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#E6F7FF] text-primary-ink dark:bg-primary/10 dark:text-primary-soft">
+              <Mail size={16} />
+            </span>
+            <span className="text-left">
+              <span className="block font-semibold text-[#1F1F1F] dark:text-white">{t("contact.title")}</span>
+              <span className="block">earis.otoscope@gmail.com</span>
+            </span>
+          </a>
+        </div>
       </footer>
     </div>
   );

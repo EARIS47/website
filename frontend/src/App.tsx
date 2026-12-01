@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import {
   LayoutDashboard, Plus, Settings as SettingsIcon, Menu, X,
-  Wifi, WifiOff, Camera, Sun, Moon, User,
+  Wifi, WifiOff, Sun, Moon, ChevronDown, ChevronUp, LogOut,
 } from "lucide-react";
 import Dashboard from "./screens/Dashboard";
 import PatientInfo from "./screens/PatientInfo";
@@ -13,6 +13,7 @@ import Login from "./screens/Login";
 import Register from "./screens/Register";
 import Settings from "./screens/Settings";
 import Avatar from "./Avatar";
+import BrandLogo from "./BrandLogo";
 import { I18nProvider, useI18n } from "./i18n";
 import * as api from "./api";
 import type { ApiExam, ApiUser, DeviceStatus } from "./api";
@@ -39,11 +40,10 @@ export interface NavProps {
   signOut: () => void;
 }
 
-const formatRes = (r?: string | null) => (r ? r.replace("x", "×") : "—");
-
 function routeFor(screen: Screen, examId?: string) {
   if (screen === "landing") return "/";
   if (screen === "login") return "/login";
+  if (screen === "register") return "/register";
   if (screen === "dashboard") return "/dashboard";
   if (screen === "settings") return "/settings";
   if (screen === "patient-info") return "/examinations/new";
@@ -55,6 +55,7 @@ function routeFromLocation(): { screen: Screen; examId?: string } {
   const parts = window.location.pathname.split("/").filter(Boolean).map(decodeURIComponent);
   if (parts.length === 0) return { screen: "landing" };
   if (parts.length === 1 && parts[0] === "login") return { screen: "login" };
+  if (parts.length === 1 && parts[0] === "register") return { screen: "register" };
   if (parts.length === 1 && parts[0] === "dashboard") return { screen: api.getToken() ? "dashboard" : "login" };
   if (parts.length === 1 && parts[0] === "settings") return { screen: api.getToken() ? "settings" : "login" };
   if (parts.length === 2 && parts[0] === "examinations" && parts[1] === "new") {
@@ -105,6 +106,7 @@ function AppShell() {
     document.startViewTransition(apply).finished.finally(() => root.classList.remove("vt-active"));
   };
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [signOutPromptOpen, setSignOutPromptOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
@@ -137,7 +139,7 @@ function AppShell() {
   }, [loggedIn]);
 
   const goTo = (s: Screen, examId?: string) => {
-    if (s !== "landing" && s !== "login" && !api.getToken()) s = "login";
+    if (s !== "landing" && s !== "login" && s !== "register" && !api.getToken()) s = "login";
     const target = routeFor(s, examId);
     window.history.pushState(null, "", target);
     setScreen(s);
@@ -146,10 +148,12 @@ function AppShell() {
   };
 
   const signOut = () => {
+    setSignOutPromptOpen(false);
     void api.logout();
     setUser(null); setExam(null); setPatient(null);
-    setScreen("login");
+    goTo("login");
   };
+  const requestSignOut = () => setSignOutPromptOpen(true);
 
   const navProps: NavProps = { goTo, patient, setPatient, exam, setExam, user, setUser, device, signOut };
 
@@ -164,10 +168,11 @@ function AppShell() {
   }
 
   return (
+    <>
     <div className={`flex h-screen overflow-hidden bg-[#F5F7FA] dark:bg-[#0B1120] theme-transition`}>
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex flex-col w-[260px] shrink-0 bg-white dark:bg-[#111827] border-r border-[#E8E8E8] dark:border-[#1E293B]">
-        <SidebarContent screen={screen} goTo={goTo} user={user} device={device} />
+        <SidebarContent screen={screen} goTo={goTo} requestSignOut={requestSignOut} user={user} device={device} />
       </aside>
 
       {/* Mobile/Tablet Drawer Overlay */}
@@ -178,7 +183,7 @@ function AppShell() {
             onClick={() => setSidebarOpen(false)}
           />
           <aside className="relative z-10 flex flex-col w-[260px] bg-white dark:bg-[#111827] border-r border-[#E8E8E8] dark:border-[#1E293B] animate-slide-in">
-            <SidebarContent screen={screen} goTo={goTo} user={user} device={device} onClose={() => setSidebarOpen(false)} />
+            <SidebarContent screen={screen} goTo={goTo} requestSignOut={requestSignOut} user={user} device={device} onClose={() => setSidebarOpen(false)} />
           </aside>
         </div>
       )}
@@ -186,7 +191,7 @@ function AppShell() {
       {/* Main content */}
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         {/* Top header */}
-        <header className="flex items-center gap-2 min-h-14 pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] sm:px-4 bg-white dark:bg-[#111827] border-b border-[#E8E8E8] dark:border-[#1E293B] shrink-0 z-10">
+        <header className="flex items-center gap-2 min-h-16 pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] sm:px-4 bg-white dark:bg-[#111827] border-b border-[#E8E8E8] dark:border-[#1E293B] shrink-0 z-10">
           <button
             className="lg:hidden p-2 -ml-1 rounded-xl text-muted hover:bg-[#F5F7FA] dark:text-muted-dark dark:hover:bg-[#1E2A3B]"
             onClick={() => setSidebarOpen(true)}
@@ -197,7 +202,7 @@ function AppShell() {
 
           {/* EARIS wordmark on mobile */}
           <div className="lg:hidden">
-            <EarisWordmark compact />
+            <EarisWordmark compact screen={screen} goTo={goTo} requestSignOut={requestSignOut} />
           </div>
 
           <div className="flex-1" />
@@ -205,7 +210,6 @@ function AppShell() {
           {/* Device chips */}
           <div className="flex items-center gap-2">
             <DeviceChip connected={device.connected} name={device.name} />
-            {device.connected && <ResolutionChip res={formatRes(device.resolution)} />}
           </div>
 
           {/* Dark mode toggle */}
@@ -217,13 +221,7 @@ function AppShell() {
             {darkMode ? <Sun size={16} /> : <Moon size={16} />}
           </button>
 
-          {/* User avatar */}
-          <div className="flex items-center gap-2 pl-1">
-            <Avatar name={user?.name} url={user?.avatar_url} size="w-8 h-8 text-xs" />
-            <span className="hidden sm:block text-sm font-medium text-[#1F1F1F] dark:text-[#F1F5F9]">
-              {user?.name ?? ""}
-            </span>
-          </div>
+          <UserMenu user={user} placement="down" goTo={goTo} requestSignOut={requestSignOut} />
         </header>
 
         {/* Screen content */}
@@ -236,6 +234,13 @@ function AppShell() {
         </main>
       </div>
     </div>
+    {signOutPromptOpen && (
+      <SignOutDialog
+        onCancel={() => setSignOutPromptOpen(false)}
+        onConfirm={signOut}
+      />
+    )}
+    </>
   );
 }
 
@@ -243,12 +248,14 @@ function AppShell() {
 function SidebarContent({
   screen,
   goTo,
+  requestSignOut,
   user,
   device,
   onClose,
 }: {
   screen: Screen;
   goTo: (s: Screen) => void;
+  requestSignOut: () => void;
   user: ApiUser | null;
   device: DeviceStatus;
   onClose?: () => void;
@@ -257,8 +264,8 @@ function SidebarContent({
   return (
     <>
       {/* Logo */}
-      <div className="flex items-center justify-between px-6 py-5 border-b border-[#E8E8E8] dark:border-[#1E293B]">
-        <EarisWordmark />
+      <div className="flex h-16 items-center justify-between px-6 border-b border-[#E8E8E8] dark:border-[#1E293B]">
+        <EarisWordmark screen={screen} goTo={goTo} requestSignOut={requestSignOut} />
         {onClose && (
           <button
             onClick={onClose}
@@ -301,7 +308,7 @@ function SidebarContent({
       {/* Device status in sidebar */}
       <div className="mx-4 mt-4">
         <div className="rounded-xl border border-[#E8E8E8] dark:border-[#1E293B] bg-[#F5F7FA] dark:bg-[#0B1120] p-3">
-          <div className="flex items-center gap-2 mb-2">
+          <div className="flex items-center gap-2">
             <span className={`w-2 h-2 rounded-full shrink-0 ${device.connected ? "bg-green-500 animate-pulse" : "bg-gray-400"}`} />
             <span className="text-xs font-semibold text-[#1F1F1F] dark:text-[#F1F5F9] truncate">
               {device.name ?? "EARIS device"}
@@ -310,31 +317,12 @@ function SidebarContent({
               {device.connected ? t("device.connected") : t("device.disconnected")}
             </span>
           </div>
-          <div className="flex items-center justify-between text-[11px] text-muted dark:text-muted-dark">
-            <span className="flex items-center gap-1">
-              <Camera size={11} /> {formatRes(device.resolution)}
-            </span>
-          </div>
         </div>
       </div>
 
       <div className="flex-1" />
 
-      {/* User profile */}
-      <div className="mx-3 mb-4 p-3 rounded-xl border border-[#E8E8E8] dark:border-[#1E293B] bg-white dark:bg-[#1E2A3B]">
-        <div className="flex items-center gap-3">
-          <Avatar name={user?.name} url={user?.avatar_url} size="w-9 h-9 text-sm" />
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-[#1F1F1F] dark:text-[#F1F5F9] truncate font-display">
-              {user?.name ?? ""}
-            </p>
-            <p className="text-xs text-muted dark:text-muted-dark truncate">
-              {t("role.gp")}
-            </p>
-          </div>
-          <User size={14} className="text-muted dark:text-muted-dark shrink-0 ml-auto" />
-        </div>
-      </div>
+      <UserMenu user={user} placement="up" goTo={goTo} requestSignOut={requestSignOut} />
     </>
   );
 }
@@ -369,15 +357,206 @@ function NavItem({
 }
 
 /* ── Header chips ── */
-function EarisWordmark({ compact }: { compact?: boolean }) {
-  const size = "text-xl";
+function EarisWordmark({
+  compact,
+  screen,
+  goTo,
+  requestSignOut,
+}: {
+  compact?: boolean;
+  screen: Screen;
+  goTo: (s: Screen) => void;
+  requestSignOut: () => void;
+}) {
+  const { t } = useI18n();
+  const firstClickWasOnDashboard = useRef(false);
+  const label = screen === "dashboard" ? t("brand.doubleClickSignOut") : t("brand.goDashboard");
+
+  useEffect(() => {
+    firstClickWasOnDashboard.current = false;
+  }, [screen]);
+
   return (
-    <div className="flex items-center gap-0.5">
-      <span className={`font-display font-extrabold ${size} text-primary dark:text-primary-soft leading-none`}>
-        EARIS
-      </span>
-      <span className={`font-display font-extrabold ${size} text-[#1F1F1F] dark:text-white leading-none`}></span>
-      <span className="inline-block w-1.5 h-1.5 rounded-full bg-accent ml-0.5 mb-0.5 dot-pulse shrink-0" />
+    <button
+      type="button"
+      onClick={(event) => {
+        if (event.detail === 1) firstClickWasOnDashboard.current = screen === "dashboard";
+        if (screen !== "dashboard") goTo("dashboard");
+      }}
+      onDoubleClick={() => {
+        const canSignOut = screen === "dashboard" && firstClickWasOnDashboard.current;
+        firstClickWasOnDashboard.current = false;
+        if (canSignOut) requestSignOut();
+      }}
+      aria-label={label}
+      title={label}
+      className="inline-flex shrink-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    >
+      <BrandLogo compact={compact} className={compact ? "h-8 w-8" : "h-auto w-28"} />
+    </button>
+  );
+}
+
+function SignOutDialog({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => void }) {
+  const { t } = useI18n();
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onCancel();
+      }}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onCancel();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sign-out-title"
+        aria-describedby="sign-out-message"
+        className="w-full max-w-sm rounded-2xl border border-[#E8E8E8] bg-white p-6 shadow-xl dark:border-[#1E293B] dark:bg-[#111827]"
+      >
+        <h2 id="sign-out-title" className="font-display text-lg font-bold text-[#1F1F1F] dark:text-white">
+          {t("brand.signOutTitle")}
+        </h2>
+        <p id="sign-out-message" className="mt-2 text-sm text-muted dark:text-muted-dark">
+          {t("brand.signOutMessage")}
+        </p>
+        <div className="mt-6 flex justify-end gap-2">
+          <button
+            type="button"
+            autoFocus
+            onClick={onCancel}
+            className="rounded-xl border border-[#E8E8E8] px-4 py-2 text-sm font-semibold text-[#1F1F1F] hover:bg-[#F5F7FA] dark:border-[#1E293B] dark:text-white dark:hover:bg-[#1E2A3B]"
+          >
+            {t("common.cancel")}
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="rounded-xl btn-gradient px-4 py-2 text-sm font-semibold"
+          >
+            {t("set.signOut")}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function UserMenu({
+  user,
+  placement,
+  goTo,
+  requestSignOut,
+}: {
+  user: ApiUser | null;
+  placement: "up" | "down";
+  goTo: (s: Screen) => void;
+  requestSignOut: () => void;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (rootRef.current && event.target instanceof Node && !rootRef.current.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
+  const openSettings = () => {
+    setOpen(false);
+    goTo("settings");
+  };
+  const confirmSignOut = () => {
+    setOpen(false);
+    requestSignOut();
+  };
+
+  return (
+    <div ref={rootRef} className={placement === "up" ? "relative mx-3 mb-4" : "relative"}>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={t("user.menu")}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className={
+          placement === "up"
+            ? "w-full flex items-center gap-3 p-3 rounded-xl border border-[#E8E8E8] dark:border-[#1E293B] bg-white dark:bg-[#1E2A3B] text-left hover:bg-[#F5F7FA] dark:hover:bg-[#243248]"
+            : "flex items-center gap-2 pl-1 rounded-xl hover:bg-[#F5F7FA] dark:hover:bg-[#1E2A3B]"
+        }
+      >
+        {placement === "up" ? (
+          <>
+            <Avatar name={user?.name} url={user?.avatar_url} size="w-9 h-9 text-sm" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-[#1F1F1F] dark:text-[#F1F5F9] truncate font-display">
+                {user?.name ?? ""}
+              </span>
+              <span className="block text-xs text-muted dark:text-muted-dark truncate">
+                {t("role.gp")}
+              </span>
+            </span>
+            <ChevronUp size={16} className="text-muted dark:text-muted-dark shrink-0" />
+          </>
+        ) : (
+          <>
+            <Avatar name={user?.name} url={user?.avatar_url} size="w-8 h-8 text-xs" />
+            <span className="hidden sm:block text-sm font-medium text-[#1F1F1F] dark:text-[#F1F5F9]">
+              {user?.name ?? ""}
+            </span>
+            <ChevronDown size={14} className="text-muted dark:text-muted-dark" />
+          </>
+        )}
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className={`absolute z-50 w-full rounded-xl border border-[#E8E8E8] bg-white p-1.5 shadow-lg dark:border-[#1E293B] dark:bg-[#111827] ${
+            placement === "up" ? "bottom-full left-0 mb-2" : "right-0 top-full mt-2"
+          }`}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={openSettings}
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-[#1F1F1F] hover:bg-[#F5F7FA] dark:text-[#F1F5F9] dark:hover:bg-[#1E2A3B]"
+          >
+            <SettingsIcon size={16} />
+            {t("nav.settings")}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={confirmSignOut}
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-[#1F1F1F] hover:bg-[#F5F7FA] dark:text-[#F1F5F9] dark:hover:bg-[#1E2A3B]"
+          >
+            <LogOut size={16} />
+            {t("set.signOut")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -394,15 +573,6 @@ function DeviceChip({ connected, name }: { connected: boolean; name?: string }) 
     >
       {connected ? <Wifi size={11} /> : <WifiOff size={11} />}
       <span>{connected ? name ?? "EARIS device" : t("device.disconnected")}</span>
-    </div>
-  );
-}
-
-function ResolutionChip({ res }: { res: string }) {
-  return (
-    <div className="hidden md:flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium text-muted dark:text-muted-dark bg-[#F5F7FA] dark:bg-[#1E2A3B]">
-      <Camera size={11} />
-      <span>{res}</span>
     </div>
   );
 }

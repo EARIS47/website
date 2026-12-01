@@ -7,6 +7,16 @@ const BASE: string = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
 const TOKEN_KEY = "earis.token";
 export const UNAUTH_EVENT = "earis:unauthorized";
 
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 export interface ApiUser {
   id: number;
   email: string;
@@ -46,8 +56,34 @@ export interface ApiResult {
   segmentation_mock?: boolean;
   model: string;
   mock: boolean;
-  email: string | null;
   created_at: string;
+}
+
+export interface AIExplanationResponse {
+  exam_id: string;
+  provider: string;
+  model: string;
+  generated_at: string;
+  explanation: {
+    overall_explanation: string;
+    classification_interpretation: string;
+    classification_segmentation_relationship: string;
+    anatomical_segmentation_findings: {
+      available: boolean;
+      simulated: boolean;
+      items: Array<{
+        key: string;
+        name: string;
+        visible: boolean;
+        area_ratio: number | null;
+        confidence: number | null;
+        color: number[] | null;
+      }>;
+    };
+    analysis_limitations: string[];
+    recommended_clinical_review: string;
+  };
+  disclaimer: string;
 }
 
 
@@ -224,7 +260,7 @@ export const eventsUrl = (examId: string) =>
 // ── AI analysis ──
 
 // React StrictMode runs effects twice in dev; share one in-flight request
-// so we never run inference (and send the email) twice for the same capture.
+// so development effects don't run inference twice for the same capture.
 
 const inflight = new Map<string, Promise<ApiResult>>();
 

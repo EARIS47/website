@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS results(
   exam_id TEXT PRIMARY KEY REFERENCES exams(id), capture_id TEXT NOT NULL,
   label TEXT NOT NULL, confidence REAL NOT NULL, probs TEXT NOT NULL,
   heatmap_path TEXT NOT NULL, model TEXT NOT NULL, mock INTEGER NOT NULL,
-  email_status TEXT, created_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
   segmentation_overlay_path TEXT, segmentation_mask_path TEXT,
   segmentation_evidence TEXT, segmentation_mock INTEGER);
 CREATE TABLE IF NOT EXISTS ai_explanations(

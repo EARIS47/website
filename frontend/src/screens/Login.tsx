@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { NavProps } from "../App";
+import BrandLogo from "../BrandLogo";
 import { Mail, Lock, Eye, EyeOff, ArrowLeft, Loader2 } from "lucide-react";
 import * as api from "../api";
 
@@ -52,10 +53,7 @@ export default function Login({ goTo, setUser }: NavProps) {
         </button>
 
         <div className="accent-rule mb-6" />
-        <div className="flex items-center gap-0.5 mb-5">
-          <span className="font-display font-extrabold text-xl text-primary dark:text-primary-soft leading-none">EARIS</span>
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-accent ml-0.5 mb-0.5 dot-pulse" />
-        </div>
+        <BrandLogo className="mb-5 h-auto w-32" />
         <h2 className="text-2xl font-extrabold text-[#1F1F1F] dark:text-white font-display">Welcome back</h2>
         <p className="text-sm text-muted dark:text-muted-dark mt-1 mb-6">
           Sign in to continue your examinations.
@@ -124,7 +122,7 @@ export default function Login({ goTo, setUser }: NavProps) {
           </button>
         </p>
         <p className="text-xs text-center text-muted dark:text-muted-dark mt-2">
-          Prototype build. Demo account: dr.sari@earis.local / earis123
+          Prototype build. Demo account: dr.sari@earis.local. Use the password configured as EARIS_DEMO_PASSWORD in backend/.env.
         </p>
       </div>
     </div>

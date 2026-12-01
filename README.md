@@ -33,10 +33,10 @@ The system is intended to assist clinical assessment; it does not replace profes
 - **Live image capture** - Receive images from the Raspberry Pi through the backend and server-sent events.
 - **Capture review** - Score image sharpness and exposure, then select the preferred capture.
 - **AI-assisted analysis** - Run local ONNX classification, confidence scoring, heatmaps, and segmentation overlays.
+- **Analysis reports** - Print or save a PDF with examination metadata, the original and heatmap images, classification results, and the saved GenAI explanation. Patient name and date of birth are excluded.
 - **Authentication** - Local account registration, login, sessions, and profile management.
 - **Bilingual interface** - English and Indonesian.
 - **Responsive interface** - Light and dark themes for desktop and smaller screens.
-- **Email output** - Send results through SMTP or save them as `.eml` files in the local outbox.
 
 ## System Architecture
 
@@ -121,7 +121,7 @@ Demo account:
 
 ```text
 Email:    dr.sari@earis.local
-Password: earis123
+Password: value of EARIS_DEMO_PASSWORD in backend/.env
 ```
 
 Change the demo password and device token before real use.
@@ -172,7 +172,6 @@ Copy-Item backend\.env.example backend\.env
 | `EARIS_MODEL` / `EARIS_MODEL_KIND` | Classification model and `resnet` or `yolo` mode |
 | `EARIS_LABELS` | Classification label order |
 | `EARIS_SEG_MODEL` | Anatomical segmentation model |
-| `EARIS_SMTP_HOST` and related values | Optional email delivery |
 
 The default model files are read from `backend/models/`. If a model is missing, the backend explicitly reports mock
 mode in health and analysis responses.

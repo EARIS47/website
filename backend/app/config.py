@@ -64,7 +64,6 @@ DATA_DIR = _path("DATA_DIR", BASE_DIR / "data")
 DB_PATH = DATA_DIR / "oceda.db"
 CAPTURE_DIR = DATA_DIR / "captures"
 HEATMAP_DIR = DATA_DIR / "heatmaps"
-OUTBOX_DIR = DATA_DIR / "outbox"
 AVATAR_DIR = DATA_DIR / "avatars"
 SEGMENTATION_DIR = DATA_DIR / "segmentations"
 
@@ -168,22 +167,12 @@ GEMINI_MODEL = _env(
 )
 
 
-# --- Email ---
-SMTP_HOST = _compat_env("SMTP_HOST", "")
-SMTP_PORT = int(_compat_env("SMTP_PORT", "587"))
-SMTP_USER = _compat_env("SMTP_USER", "")
-SMTP_PASSWORD = _compat_env("SMTP_PASSWORD", "")
-SMTP_STARTTLS = _compat_env("SMTP_STARTTLS", "1") == "1"
-SMTP_FROM = _compat_env("SMTP_FROM", "EARIS <no-reply@earis.local>")
-
-
 def ensure_dirs():
     for directory in (
         DATA_DIR,
         CAPTURE_DIR,
         HEATMAP_DIR,
         SEGMENTATION_DIR,
-        OUTBOX_DIR,
         AVATAR_DIR,
     ):
         directory.mkdir(parents=True, exist_ok=True)

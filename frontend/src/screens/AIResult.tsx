@@ -3,19 +3,20 @@ import { NavProps } from "../App";
 import * as api from "../api";
 import type { ApiResult } from "../api";
 import type { AIExplanationResponse } from "../api";
+import { printAnalysisReport } from "../reportPrint";
 import { StageIndicator } from "./PatientInfo";
 import { useI18n } from "../i18n";
 import type { TKey } from "../i18n";
 import {
   BrainCircuit, CheckCircle2, AlertCircle, Loader2,
-  RotateCcw, ArrowLeft, Mail, Info, Ear,
+  RotateCcw, ArrowLeft, Info, Ear, FileDown,
   ZapOff,
 } from "lucide-react";
 
 type AIStage = "processing" | "failure" | "success";
 
-export default function AIResult({ goTo, patient, exam, setExam, user }: NavProps) {
-  const { t } = useI18n();
+export default function AIResult({ goTo, patient, exam, setExam }: NavProps) {
+  const { t, lang } = useI18n();
   // Coming from the dashboard / back from captures with the same frame: show the stored result.
   const cached = exam?.result && exam.result.capture_id === exam.selected_capture_id ? exam.result : null;
   const [aiStage, setAIStage] = useState<AIStage>(cached ? "success" : "processing");
@@ -37,6 +38,8 @@ export default function AIResult({ goTo, patient, exam, setExam, user }: NavProp
 
   const [explanationError, setExplanationError] =
     useState<string | null>(null);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
 
   // Load the saved Gemini explanation whenever the opened examination changes.
@@ -132,6 +135,65 @@ export default function AIResult({ goTo, patient, exam, setExam, user }: NavProp
       );
     } finally {
       setIsGeneratingExplanation(false);
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!patient || !result || !examId || !aiExplanation || isDownloadingPdf) return;
+
+    try {
+      setIsDownloadingPdf(true);
+      setPdfError(null);
+      await printAnalysisReport({
+        examId,
+        patientId: patient.id,
+        ear: t(`ear.${patient.ear}` as TKey),
+        result,
+        explanation: aiExplanation,
+        originalImageUrl: api.mediaUrl(result.original_url),
+        heatmapImageUrl: api.mediaUrl(
+          `${result.heatmap_url}?v=${encodeURIComponent(result.created_at)}`
+        ),
+        locale: lang === "id" ? "id-ID" : "en-US",
+        language: lang,
+        labels: {
+          title: t("ai.pdfReportTitle"),
+          examId: t("ai.pdfExamId"),
+          patientId: t("ai.pdfPatientId"),
+          ear: t("ai.pdfEar"),
+          analysisDate: t("ai.pdfAnalysisDate"),
+          classification: t("ai.pdfClassification"),
+          confidence: t("ai.pdfConfidence"),
+          model: t("ai.pdfModel"),
+          captureId: t("ai.pdfCaptureId"),
+          images: t("ai.pdfImages"),
+          original: t("ai.pdfOriginal"),
+          heatmap: t("ai.pdfHeatmap"),
+          explanation: t("ai.pdfExplanation"),
+          overall: t("ai.pdfOverall"),
+          classificationInterpretation: t("ai.pdfClassificationInterpretation"),
+          segmentationFindings: t("ai.pdfSegmentationFindings"),
+          segmentationUnavailable: t("ai.pdfSegmentationUnavailable"),
+          segmentationSimulated: t("ai.pdfSegmentationSimulated"),
+          detected: t("ai.pdfDetected"),
+          notDetected: t("ai.pdfNotDetected"),
+          relationship: t("ai.pdfRelationship"),
+          limitations: t("ai.pdfLimitations"),
+          recommendation: t("ai.pdfRecommendation"),
+          disclaimer: t("ai.pdfDisclaimer"),
+          generatedAt: t("ai.pdfGeneratedAt"),
+          footer: t("ai.pdfFooter"),
+        },
+      });
+    } catch (error) {
+      console.error("Failed to generate analysis PDF:", error);
+      setPdfError(
+        t("ai.pdfError", {
+          error: error instanceof Error ? error.message : "Unknown error",
+        })
+      );
+    } finally {
+      setIsDownloadingPdf(false);
     }
   };
 
@@ -685,21 +747,6 @@ export default function AIResult({ goTo, patient, exam, setExam, user }: NavProp
           </section>
 
 
-          {/* Email confirmation */}
-          <div className="rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/40 p-4 flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center shrink-0">
-              <Mail size={15} className="text-emerald-900 dark:text-emerald-400" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-400">
-                {t("ai.emailTitle")}
-              </p>
-              <p className="text-xs text-emerald-900/70 dark:text-emerald-400/60 mt-0.5">
-                {t("ai.emailDesc", { email: user?.email ?? "" })}
-              </p>
-            </div>
-          </div>
-
           {/* Actions */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
             <button
@@ -709,13 +756,46 @@ export default function AIResult({ goTo, patient, exam, setExam, user }: NavProp
               <ArrowLeft size={15} />
               {t("ai.backCaptures")}
             </button>
-            <button
-              onClick={() => goTo("dashboard")}
-              className="flex items-center gap-2 px-6 py-2.5 btn-gradient rounded-xl text-sm font-semibold shadow-sm transition-colors"
-            >
-              {t("ai.backDash")}
-              <ArrowLeft size={15} className="rotate-180" />
-            </button>
+            <div className="flex flex-col items-center sm:items-end gap-2">
+              <div className="flex flex-col sm:flex-row items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  disabled={!aiExplanation || isDownloadingPdf}
+                  title={!aiExplanation ? t("ai.pdfRequiresExplanation") : undefined}
+                  className="flex items-center gap-2 px-4 py-2.5 border border-primary/30 text-primary-ink dark:text-primary-soft rounded-xl text-sm font-semibold hover:bg-primary/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  {isDownloadingPdf ? (
+                    <Loader2 size={15} className="animate-spin" />
+                  ) : (
+                    <FileDown size={15} />
+                  )}
+                  {isDownloadingPdf ? t("ai.pdfPreparing") : t("ai.downloadPdf")}
+                </button>
+                <button
+                  onClick={() => goTo("dashboard")}
+                  className="flex items-center gap-2 px-6 py-2.5 btn-gradient rounded-xl text-sm font-semibold shadow-sm transition-colors"
+                >
+                  {t("ai.backDash")}
+                  <ArrowLeft size={15} className="rotate-180" />
+                </button>
+              </div>
+              {pdfError && (
+                <p role="alert" className="max-w-sm text-xs text-red-700 dark:text-red-400 text-center sm:text-right">
+                  {pdfError}
+                </p>
+              )}
+              {!aiExplanation && (
+                <p className="max-w-sm text-xs text-muted dark:text-muted-dark text-center sm:text-right">
+                  {result.mock ? t("ai.pdfUnavailable") : t("ai.pdfRequiresExplanation")}
+                </p>
+              )}
+              {aiExplanation && (
+                <p className="max-w-sm text-xs text-muted dark:text-muted-dark text-center sm:text-right">
+                  {t("ai.pdfSaveHint")}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}

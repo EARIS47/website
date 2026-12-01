@@ -5,7 +5,7 @@ import type { ApiExam } from "../api";
 import { useI18n, TKey } from "../i18n";
 import {
   ArrowRight, ClipboardList, Camera, ScanEye, BrainCircuit,
-  Wifi, Monitor, ChevronRight, Activity, CheckCircle2,
+  Wifi, ChevronRight, Activity, CheckCircle2,
   AlertCircle, Clock,
 } from "lucide-react";
 
@@ -72,7 +72,7 @@ export default function Dashboard({ goTo, user, device, setExam, setPatient }: N
   };
 
   return (
-    <div className="max-w-[1200px] mx-auto px-5 sm:px-6 py-6 sm:py-8 stagger">
+    <div className="min-h-full max-w-[1200px] mx-auto px-5 sm:px-6 py-6 sm:py-8 stagger flex flex-col">
       {/* Coral accent top rule */}
       <div className="accent-rule mb-6" />
 
@@ -152,100 +152,6 @@ export default function Dashboard({ goTo, user, device, setExam, setPatient }: N
             </div>
           </div>
 
-          {/* Recent Sessions */}
-          <div className="rounded-2xl card-gradient card-lift border border-[#E8E8E8] dark:border-[#1E293B] shadow-sm overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#E8E8E8] dark:border-[#1E293B]">
-              <div>
-                <span className="text-[10px] font-bold tracking-widest uppercase text-coral-ink dark:text-coral-soft block mb-0.5">
-                  {t("dash.recent")}
-                </span>
-                <h3 className="text-base font-bold text-[#1F1F1F] dark:text-white font-display">
-                  {t("dash.history")}
-                </h3>
-              </div>
-              <Clock size={16} className="text-muted dark:text-muted-dark" />
-            </div>
-
-            {/* Mobile: cards */}
-            <div className="sm:hidden divide-y divide-[#E8E8E8] dark:divide-[#1E293B]">
-              {sessions.map((s) => (
-                <div key={s.id} className="p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <ClassificationBadge classification={s.classification} />
-                      <span className="text-xs font-mono text-muted dark:text-muted-dark">{s.patientId}</span>
-                    </div>
-                    <span className="text-xs text-muted dark:text-muted-dark">{stamp(s)}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted dark:text-muted-dark">
-                      {t("dash.earConf", { ear: t(`ear.${s.ear}`), n: s.confidence.toFixed(1) })}
-                    </span>
-                    <button onClick={() => openAnalysis(s.exam)} className="text-xs text-primary-ink dark:text-primary-soft font-medium hover:underline">
-                      {t("dash.viewAnalysis")}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Desktop: table */}
-            <div className="hidden sm:block overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-[#E8E8E8] dark:border-[#1E293B]">
-                    {(["th.patientId", "th.dateTime", "th.ear", "th.classification", "th.confidence", ""] as const).map((h) => (
-                      <th
-                        key={h || "action"}
-                        className="px-5 py-3 text-left text-[11px] font-semibold text-muted dark:text-muted-dark uppercase tracking-wide"
-                      >
-                        {h && t(h)}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E8E8E8] dark:divide-[#1E293B]">
-                  {sessions.map((s) => (
-                    <tr key={s.id} className="hover:bg-[#F5F7FA] dark:hover:bg-[#1A2332] transition-colors">
-                      <td className="px-5 py-3.5">
-                        <span className="text-sm font-mono text-muted dark:text-muted-dark">{s.patientId}</span>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <span className="text-sm text-[#1F1F1F] dark:text-[#E2E8F0]">{stamp(s)}</span>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <span className="text-sm text-[#1F1F1F] dark:text-[#E2E8F0]">{t(`ear.${s.ear}`)}</span>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <ClassificationBadge classification={s.classification} />
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-2">
-                          <div className="w-16 h-1.5 bg-[#E8E8E8] dark:bg-[#334155] rounded-full overflow-hidden">
-                            <div
-                              className={`h-full rounded-full bar-grow ${s.classification === "Normal" ? "bg-emerald-500" : "bg-accent"}`}
-                              style={{ width: `${s.confidence}%` }}
-                            />
-                          </div>
-                          <span className="text-sm text-[#1F1F1F] dark:text-[#E2E8F0]">{s.confidence.toFixed(1)}%</span>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <button onClick={() => openAnalysis(s.exam)} className="text-xs font-semibold text-primary-ink dark:text-primary-soft hover:text-primary-hover transition-colors">
-                          {t("dash.viewAnalysis")}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {(loadFailed || (exams && sessions.length === 0)) && (
-              <p className="px-6 py-8 text-sm text-center text-muted dark:text-muted-dark">
-                {loadFailed ? t("dash.loadError") : t("dash.empty")}
-              </p>
-            )}
-          </div>
         </div>
 
         {/* ── Right column (40%) ── */}
@@ -267,12 +173,6 @@ export default function Dashboard({ goTo, user, device, setExam, setPatient }: N
                 label={device.name ?? "EARIS device"}
                 value={device.connected ? t("dash.connected") : t("device.disconnected")}
                 status={device.connected ? "ok" : "warn"}
-              />
-              <DiagRow
-                icon={<Monitor size={15} />}
-                label={t("dash.cameraRes")}
-                value={device.resolution ? device.resolution.replace("x", "×") : "—"}
-                status="ok"
               />
             </div>
 
@@ -308,22 +208,108 @@ export default function Dashboard({ goTo, user, device, setExam, setPatient }: N
             </div>
           </div>
 
-          {/* Start exam CTA (secondary, right column) */}
-          <button
-            onClick={() => goTo("patient-info")}
-            className="w-full rounded-2xl bg-primary/5 dark:bg-primary/10 border border-primary/20 hover:border-primary/40 hover:bg-primary/10 dark:hover:bg-primary/20 transition-all p-5 text-left group"
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold text-primary-ink dark:text-primary-soft uppercase tracking-wide">
-                {t("dash.beginExam")}
-              </span>
-              <ArrowRight size={16} className="text-primary-ink dark:text-primary-soft group-hover:translate-x-0.5 transition-transform" />
-            </div>
-            <p className="text-sm text-muted dark:text-muted-dark">
-              {t("dash.beginExamDesc")}
-            </p>
-          </button>
         </div>
+      </div>
+
+      {/* Recent Sessions */}
+      <div className="mt-6 rounded-2xl card-gradient card-lift border border-[#E8E8E8] dark:border-[#1E293B] shadow-sm overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E8E8E8] dark:border-[#1E293B]">
+          <div>
+            <span className="text-[10px] font-bold tracking-widest uppercase text-coral-ink dark:text-coral-soft block mb-0.5">
+              {t("dash.recent")}
+            </span>
+            <h3 className="text-base font-bold text-[#1F1F1F] dark:text-white font-display">
+              {t("dash.history")}
+            </h3>
+          </div>
+          <Clock size={16} className="text-muted dark:text-muted-dark" />
+        </div>
+
+        {/* Mobile: cards */}
+        <div className="sm:hidden divide-y divide-[#E8E8E8] dark:divide-[#1E293B]">
+          {sessions.map((s) => (
+            <div key={s.id} className="p-4">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <ClassificationBadge classification={s.classification} />
+                  <span className="text-xs font-mono text-muted dark:text-muted-dark">{s.patientId}</span>
+                </div>
+                <span className="text-xs text-muted dark:text-muted-dark">{stamp(s)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted dark:text-muted-dark">
+                  {t("dash.earConf", { ear: t(`ear.${s.ear}`), n: s.confidence.toFixed(1) })}
+                </span>
+                <button onClick={() => openAnalysis(s.exam)} className="text-xs text-primary-ink dark:text-primary-soft font-medium hover:underline">
+                  {t("dash.viewAnalysis")}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop: table */}
+        <div className="hidden sm:block overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-[#E8E8E8] dark:border-[#1E293B]">
+                {(["th.patientId", "th.dateTime", "th.ear", "th.classification", "th.confidence", ""] as const).map((h) => (
+                  <th
+                    key={h || "action"}
+                    className="px-5 py-3 text-left text-[11px] font-semibold text-muted dark:text-muted-dark uppercase tracking-wide"
+                  >
+                    {h && t(h)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E8E8E8] dark:divide-[#1E293B]">
+              {sessions.map((s) => (
+                <tr key={s.id} className="hover:bg-[#F5F7FA] dark:hover:bg-[#1A2332] transition-colors">
+                  <td className="px-5 py-3.5">
+                    <span className="text-sm font-mono text-muted dark:text-muted-dark">{s.patientId}</span>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <span className="text-sm text-[#1F1F1F] dark:text-[#E2E8F0]">{stamp(s)}</span>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <span className="text-sm text-[#1F1F1F] dark:text-[#E2E8F0]">{t(`ear.${s.ear}`)}</span>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <ClassificationBadge classification={s.classification} />
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-16 h-1.5 bg-[#E8E8E8] dark:bg-[#334155] rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full bar-grow ${s.classification === "Normal" ? "bg-emerald-500" : "bg-accent"}`}
+                          style={{ width: `${s.confidence}%` }}
+                        />
+                      </div>
+                      <span className="text-sm text-[#1F1F1F] dark:text-[#E2E8F0]">{s.confidence.toFixed(1)}%</span>
+                    </div>
+                  </td>
+                  <td className="px-5 py-3.5 text-right">
+                    <button onClick={() => openAnalysis(s.exam)} className="text-xs font-semibold text-primary-ink dark:text-primary-soft hover:text-primary-hover transition-colors">
+                      {t("dash.viewAnalysis")}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {(loadFailed || (exams && sessions.length === 0)) && (
+          <p className="px-6 py-8 text-sm text-center text-muted dark:text-muted-dark">
+            {loadFailed ? t("dash.loadError") : t("dash.empty")}
+          </p>
+        )}
+      </div>
+
+      <div className="mt-auto -mx-5 sm:-mx-6 pt-8">
+        <footer className="border-t border-[#E8E8E8] bg-white/70 px-5 py-5 text-center text-xs text-muted dark:border-[#1E293B] dark:bg-[#111827]/70 dark:text-muted-dark">
+          © {new Date().getFullYear()} EARIS™
+        </footer>
       </div>
     </div>
   );

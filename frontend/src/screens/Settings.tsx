@@ -153,7 +153,6 @@ export default function Settings({ user, setUser, signOut, darkMode, setDarkMode
   const [name, setName] = useState(user?.name ?? "");
   const [role, setRole] = useState(() => t("role.gp"));
   const [clinic, setClinic] = useState("");
-  const [resolution, setResolution] = useState("3280x2464");
   const [autoSave, setAutoSave] = useState(true);
   const [notify, setNotify] = useState(true);
   const [saved, setSaved] = useState(false);
@@ -248,19 +247,6 @@ export default function Settings({ user, setUser, signOut, darkMode, setDarkMode
       </Card>
 
       <Card icon={Camera} title={t("set.device")}>
-        <div className="mb-5">
-          <label htmlFor="s-res" className={labelCls}>{t("set.resolution")}</label>
-          <Dropdown
-            id="s-res"
-            value={resolution}
-            onChange={setResolution}
-            options={[
-              { value: "3280x2464", label: t("set.resFull") },
-              { value: "1920x1080", label: t("set.resHd") },
-              { value: "1640x1232", label: t("set.resBinned") },
-            ]}
-          />
-        </div>
         <Row title={t("set.autosave")} text={t("set.autosaveText")}>
           <Toggle checked={autoSave} onChange={setAutoSave} label={t("set.autosave")} />
         </Row>

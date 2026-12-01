@@ -14,7 +14,6 @@ from PIL import Image
 
 from PIL import Image, ImageOps
 from starlette.applications import Starlette
-from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.middleware import Middleware
@@ -22,7 +21,7 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.routing import Route
 
-from . import ai, auth, config, db, mailer, gemini_service
+from . import ai, auth, config, db, gemini_service
 from .events import bus
 
 log = logging.getLogger("earis")
@@ -87,7 +86,6 @@ def result_json(r) -> dict:
         "segmentation_mock": bool(r.get("segmentation_mock")),
         "model": r["model"],
         "mock": bool(r["mock"]),
-        "email": r["email_status"],
         "created_at": r["created_at"],
     }
 
@@ -452,42 +450,6 @@ async def cropped_image(request):
 
 
 # ───────────────────────── AI analysis ─────────────────────────
-def _email_task(exam_id: str, to: str):
-    with db.conn() as c:
-        e = c.execute("SELECT * FROM exams WHERE id=?", (exam_id,)).fetchone()
-        r = c.execute("SELECT * FROM results WHERE exam_id=?", (exam_id,)).fetchone()
-        cap = c.execute(
-            "SELECT path FROM captures WHERE id=?", (r["capture_id"],)
-        ).fetchone()
-    cpath = config.HEATMAP_DIR / f"{exam_id}_crop.jpg"
-    orig_path = cpath if cpath.exists() else Path(cap["path"])
-    seg_path = (
-        Path(r["segmentation_overlay_path"]) if r["segmentation_overlay_path"] else None
-    )
-    if seg_path is not None and not seg_path.exists():
-        seg_path = None
-    try:
-        status = mailer.send_result(
-            to,
-            dict(e),
-            {
-                "label": r["label"],
-                "confidence": r["confidence"],
-                "mock": bool(r["mock"]),
-            },
-            orig_path,
-            Path(r["heatmap_path"]),
-            seg_path,
-        )
-    except Exception as ex:  # never let email problems break the result
-        log.exception("email failed")
-        status = f"failed: {ex}"
-    with db.conn() as c:
-        c.execute(
-            "UPDATE results SET email_status=? WHERE exam_id=?", (status, exam_id)
-        )
-
-
 async def analyze(request):
     user = auth.current_user(request)
     eid = request.path_params["exam_id"]
@@ -540,9 +502,9 @@ async def analyze(request):
     with db.conn() as c:
         c.execute(
             "INSERT OR REPLACE INTO results(exam_id,capture_id,label,confidence,probs,heatmap_path,"
-            "model,mock,email_status,created_at,segmentation_overlay_path,"
+            "model,mock,created_at,segmentation_overlay_path,"
             "segmentation_mask_path,segmentation_evidence,segmentation_mock) "
-            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 eid,
                 cap["id"],
@@ -552,7 +514,6 @@ async def analyze(request):
                 str(hpath),
                 res["model"],
                 int(res["mock"]),
-                "pending",
                 db.now(),
                 seg_overlay_path,
                 seg_mask_path,
@@ -568,8 +529,7 @@ async def analyze(request):
             c.execute("SELECT * FROM results WHERE exam_id=?", (eid,)).fetchone()
         )
     bus.publish(eid, "result", out)
-    # email goes out after the response, so the UI shows the result immediately
-    return JSONResponse(out, background=BackgroundTask(_email_task, eid, user["email"]))
+    return JSONResponse(out)
 
 
 
