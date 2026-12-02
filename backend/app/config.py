@@ -99,7 +99,7 @@ DEVICE_ONLINE_SECONDS = int(_compat_env("DEVICE_ONLINE_SECONDS", "30"))
 
 # --- AI Classification ---
 # Supported: mobilenetv2 | resnet | yolo
-MODEL_KIND = _compat_env("MODEL_KIND", "mobilenetv2").strip().lower()
+MODEL_KIND = _compat_env("MODEL_KIND", "resnet").strip().lower()
 
 if MODEL_KIND not in {"mobilenetv2", "resnet", "yolo"}:
     raise ValueError(
@@ -109,14 +109,12 @@ if MODEL_KIND not in {"mobilenetv2", "resnet", "yolo"}:
 
 MODEL_PATH = _path(
     "MODEL",
-    BASE_DIR / "models" / "best_model_E1_class_weight.onnx"
+    BASE_DIR / "models" / "model_stage2_partial_finetune_BEST.onnx"
 )
 
-# MobileNetV2 E1:
-# output[0] = P(Abnormal), class 0 = Normal, class 1 = Abnormal.
 LABELS = [
     s.strip()
-    for s in _compat_env("LABELS", "Normal,Abnormal").split(",")
+    for s in _compat_env("LABELS", "Abnormal,Normal").split(",")
     if s.strip()
 ]
 
