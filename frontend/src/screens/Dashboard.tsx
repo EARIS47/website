@@ -130,9 +130,10 @@ export default function Dashboard({ goTo, user, device, setExam, setPatient }: N
                         <div className="w-9 h-9 rounded-xl bg-[#E6F7FF] dark:bg-primary/10 flex items-center justify-center shrink-0">
                           <Icon size={17} className="text-primary-ink dark:text-primary-soft" />
                         </div>
-                        {i < WORKFLOW_STEPS.length - 1 && (
-                          <div className="hidden sm:block w-full h-px bg-[#E8E8E8] dark:bg-[#1E293B] mt-4" />
-                        )}
+                        <div
+                          aria-hidden="true"
+                          className="hidden sm:block w-full h-px bg-[#E8E8E8] dark:bg-[#1E293B] mt-4"
+                        />
                       </div>
                       <div className="sm:mt-2">
                         <p className="text-xs font-semibold text-[#1F1F1F] dark:text-white font-display">

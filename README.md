@@ -121,7 +121,7 @@ Demo account:
 
 ```text
 Email:    dr.sari@earis.local
-Password: value of EARIS_DEMO_PASSWORD in backend/.env
+Password: earis123
 ```
 
 Change the demo password and device token before real use.

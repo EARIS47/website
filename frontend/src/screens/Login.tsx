@@ -122,7 +122,7 @@ export default function Login({ goTo, setUser }: NavProps) {
           </button>
         </p>
         <p className="text-xs text-center text-muted dark:text-muted-dark mt-2">
-          Prototype build. Demo account: dr.sari@earis.local. Use the password configured as EARIS_DEMO_PASSWORD in backend/.env.
+          Prototype build. Demo account: dr.sari@earis.local / earis123
         </p>
       </div>
     </div>
